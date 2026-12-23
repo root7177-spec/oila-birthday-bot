@@ -70,18 +70,21 @@ document.addEventListener("DOMContentLoaded", () => {
 <input type="file" id="photo-camera"
        accept="image/*" capture="user" hidden>
 
-                <label>Familiya *</label>
-                <input type="text" required>
+              <label>Familiya *</label>
+<input type="text" id="surname" name="surname" required>
 
-                <label>Ism *</label>
-                <input type="text" required>
+<label>Ism *</label>
+<input type="text" id="first-name" name="first_name" required>
 
-                <label>Jinsi *</label>
-                <select required>
-                    <option value="">Tanlang</option>
-                    <option>Erkak</option>
-                    <option>Ayol</option>
-                </select>
+<label>Otasining ismi</label>
+<input type="text" id="patronymic" name="patronymic">
+
+<label>Jinsi *</label>
+<select id="gender" name="gender" required>
+    <option value="">Tanlang</option>
+    <option value="male">Erkak</option>
+    <option value="female">Ayol</option>
+</select>
 
                 <label>Tug‘ilgan sana *</label>
                 <input type="date" required>
