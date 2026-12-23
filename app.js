@@ -362,5 +362,28 @@ document.addEventListener("submit", event => {
         alert("Iltimos, surat qo‘shing!");
     }
 }, true);
+        // Jinsni familiya orqali aniqlash
+    document.addEventListener("input", event => {
+
+        if (event.target.id !== "surname") return;
+
+        const surname = event.target.value
+            .trim()
+            .toLowerCase();
+
+        const gender = document.getElementById("gender");
+
+        if (!gender) return;
+
+        if (!surname) {
+            gender.value = "";
+            return;
+        }
+
+        gender.value = /[aа]$/u.test(surname)
+            ? "female"
+            : "male";
+    });
+
     showPage("home");
 });
