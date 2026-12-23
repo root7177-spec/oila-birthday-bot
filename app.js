@@ -46,7 +46,29 @@ document.addEventListener("DOMContentLoaded", () => {
             <form class="panel" id="person-form">
 
                 <label>Surat *</label>
-                <input type="file" accept="image/*" required>
+
+<div class="photo-preview">
+    <img id="photo-preview" alt="Surat" hidden>
+    <span id="photo-placeholder">👤</span>
+</div>
+
+<div class="photo-buttons">
+    <button type="button" class="photo-button"
+        onclick="document.getElementById('photo-file').click()">
+        📁 Surat tanlash
+    </button>
+
+    <button type="button" class="photo-button"
+        onclick="document.getElementById('photo-camera').click()">
+        📷 Suratga olish
+    </button>
+</div>
+
+<input type="file" id="photo-file"
+       accept="image/*" hidden>
+
+<input type="file" id="photo-camera"
+       accept="image/*" capture="user" hidden>
 
                 <label>Familiya *</label>
                 <input type="text" required>
@@ -304,6 +326,38 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
+document.addEventListener("change", event => {
+    if (!["photo-file", "photo-camera"].includes(event.target.id)) {
+        return;
+    }
 
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+        const preview = document.getElementById("photo-preview");
+        preview.src = reader.result;
+        preview.hidden = false;
+
+        document.getElementById("photo-placeholder").hidden = true;
+    };
+
+    reader.readAsDataURL(file);
+});
+
+document.addEventListener("submit", event => {
+    if (event.target.id !== "person-form") return;
+
+    const gallery = document.getElementById("photo-file");
+    const camera = document.getElementById("photo-camera");
+
+    if (!gallery.files.length && !camera.files.length) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        alert("Iltimos, surat qo‘shing!");
+    }
+}, true);
     showPage("home");
 });
