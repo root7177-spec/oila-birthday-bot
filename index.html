@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oila</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+
+<header class="header">
+    <button id="menu-toggle" aria-label="Menyu">☰</button>
+    <div class="logo">🌳 Oila</div>
+    <div id="user-name"></div>
+</header>
+
+<div class="layout">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="menu-title">ASOSIY MENYU</div>
+
+        <nav>
+            <button class="nav-item active" data-page="home">
+                🏠 Bosh sahifa
+            </button>
+
+            <button class="nav-item" data-page="profile">
+                👤 Mening profilim
+            </button>
+
+            <button class="nav-item" data-page="register">
+                📝 O‘zimni ro‘yxatdan o‘tkazish
+            </button>
+
+            <button class="nav-item" data-page="family">
+                👨‍👩‍👧‍👦 Oila a’zolarim
+            </button>
+
+            <button class="nav-item" data-page="add-family">
+                ➕ Oila a’zomni qo‘shish
+            </button>
+
+            <button class="nav-item" data-page="add-relative">
+                ➕ Qarindosh qo‘shish
+            </button>
+
+            <button class="nav-item" data-page="relatives">
+                👥 Qarindoshlar
+            </button>
+
+            <button class="nav-item" data-page="tree">
+                🌳 Oila
+            </button>
+
+            <button class="nav-item" data-page="birthdays">
+                🎂 Tug‘ilgan kunlar
+            </button>
+
+            <button class="nav-item" data-page="memories">
+                🕯 Xotira kunlari
+            </button>
+
+            <button class="nav-item" data-page="requests">
+                🔗 Bog‘lanish so‘rovlari
+            </button>
+
+            <button class="nav-item" data-page="settings">
+                ⚙️ Sozlamalar
+            </button>
+        </nav>
+    </aside>
+
+    <main class="content" id="content">
+
+        <section id="home-page">
+
+            <h1>Bosh sahifa</h1>
+            <p>Oila ilovasiga xush kelibsiz!</p>
+
+            <div class="stats">
+
+                <div class="stat-card blue">
+                    <span id="total-relatives">0</span>
+                    <p>Qarindoshlar</p>
+                </div>
+
+                <div class="stat-card green">
+                    <span id="total-families">0</span>
+                    <p>Oilalar</p>
+                </div>
+
+                <div class="stat-card sky">
+                    <span id="total-generations">0</span>
+                    <p>Avlodlar</p>
+                </div>
+
+                <div class="stat-card orange">
+                    <span id="upcoming-count">0</span>
+                    <p>Yaqin tug‘ilgan kunlar</p>
+                </div>
+
+            </div>
+
+            <div class="panel">
+                <h2>🎂 Yaqin tug‘ilgan kunlar</h2>
+                <div id="birthday-list">
+                    Ma’lumotlar mavjud emas.
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>🌳 Oila</h2>
+                <p>Oila a’zolari va qarindoshlik aloqalari</p>
+
+                <button class="primary-button" data-page="tree">
+                    Oilani ko‘rish
+                </button>
+            </div>
+
+            <div class="panel">
+                <h2>🕯 Xotira kunlari</h2>
+                <div id="memory-list">
+                    Ma’lumotlar mavjud emas.
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<footer>
+    @islomovlarbot
+</footer>
+
+<script src="app.js"></script>
+
+</body>
+</html>
