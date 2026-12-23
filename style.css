@@ -354,3 +354,39 @@ footer {
     justify-content: center;
     overflow: hidden;
 }
+
+/* Menyu dizayni */
+
+.menu-title {
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+.nav-item {
+    font-size: 17px;
+    line-height: 1.4;
+    min-height: 48px;
+    padding: 12px 10px;
+}
+
+.sidebar {
+    width: 300px;
+}
+
+#menu-toggle {
+    padding: 6px;
+    line-height: 0;
+}
+
+#menu-toggle svg {
+    display: block;
+    width: 32px;
+    height: 32px;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        width: 310px;
+        max-width: 90vw;
+    }
+}
