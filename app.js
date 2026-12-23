@@ -96,7 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 ${relative ? `
                     <label>Qarindoshlik turi *</label>
-                    <select required>
+<select id="relationship-type" name="relationship" required>
                         <option value="">Tanlang</option>
                         <option>Ota</option>
                         <option>Ona</option>
@@ -119,8 +119,18 @@ document.addEventListener("DOMContentLoaded", () => {
                         <option>Opa-singilning turmush o‘rtog‘i</option>
                         <option>Qaynota</option>
                         <option>Qaynona</option>
-                        <option>Boshqa</option>
-                    </select>
+                        <option value="custom">Boshqa (qo‘lda yozish)</option>
+</select>
+
+<div id="custom-relationship" hidden>
+    <label>Qarindoshlik turini yozing *</label>
+    <input type="text"
+           id="relationship-custom"
+           name="relationship_custom"
+           placeholder="Qarindoshlik turini kiriting"
+           maxlength="100"
+           disabled>
+</div>
 
                     <details style="margin-top:20px">
                         <summary>Qo‘shimcha ma’lumotlar</summary>
@@ -384,6 +394,24 @@ document.addEventListener("submit", event => {
             ? "female"
             : "male";
     });
+// Qarindoshlik turini qo‘lda kiritish
+document.addEventListener("change", event => {
 
+    if (event.target.id !== "relationship-type") return;
+
+    const custom = event.target.value === "custom";
+    const block = document.getElementById("custom-relationship");
+    const input = document.getElementById("relationship-custom");
+
+    block.hidden = !custom;
+    input.required = custom;
+    input.disabled = !custom;
+
+    if (custom) {
+        input.focus();
+    } else {
+        input.value = "";
+    }
+});
     showPage("home");
 });
