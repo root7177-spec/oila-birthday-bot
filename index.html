@@ -1,160 +1,111 @@
-
 <!DOCTYPE html>
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Oila</title>
-
-   <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="style.css?v=5">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-
 <header class="header">
-    <button id="menu-toggle" aria-label="Menyu">
-    <svg width="32" height="32"
-         viewBox="0 0 32 32"
-         fill="#FFD54F"
-         aria-hidden="true">
-        <rect x="3" y="3" width="11" height="11" rx="2.5"/>
-        <rect x="18" y="3" width="11" height="11" rx="2.5"/>
-        <rect x="3" y="18" width="11" height="11" rx="2.5"/>
-        <rect x="18" y="18" width="11" height="11" rx="2.5"/>
-    </svg>
-</button>
+    <button id="menu-toggle" type="button" aria-label="Menyu" aria-controls="sidebar" aria-expanded="false">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="#FFD54F" aria-hidden="true">
+            <rect x="3" y="3" width="11" height="11" rx="2.5"/>
+            <rect x="18" y="3" width="11" height="11" rx="2.5"/>
+            <rect x="3" y="18" width="11" height="11" rx="2.5"/>
+            <rect x="18" y="18" width="11" height="11" rx="2.5"/>
+        </svg>
+    </button>
     <div class="logo">🌳 Oila</div>
     <div id="user-name"></div>
 </header>
-
 <div class="layout">
-
     <aside class="sidebar" id="sidebar">
-        <div class="menu-title">ASOSIY MENYU</div>
-
-        <nav>
-            <button class="nav-item active" data-page="home">
-                🏠 Bosh sahifa
+        <nav aria-label="Menyu">
+            <button type="button" class="nav-item active" data-page="home" aria-current="page">
+                <span class="nav-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H4V10.5"/><path d="M9 21v-7h6v7"/></svg></span>
+                <span class="nav-label">Bosh sahifa</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="profile">
-                👤 Mening profilim
+            <button type="button" class="nav-item" data-page="profile">
+                <span class="nav-icon icon-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span>
+                <span class="nav-label">Men</span>
+                <span id="request-count" class="request-count" hidden></span>
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="register">
-                📝 O‘zimni ro‘yxatdan o‘tkazish
+            <button type="button" class="nav-item" data-page="family">
+                <span class="nav-icon icon-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20 4.5 12.5a4.6 4.6 0 0 1 6.5-6.5L12 7l1-1a4.6 4.6 0 0 1 6.5 6.5Z"/><path d="M8 12h2l2-3 2 6 2-3h2"/></svg></span>
+                <span class="nav-label">Oila a’zolarim</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="family">
-                👨‍👩‍👧‍👦 Oila a’zolarim
+            <button type="button" class="nav-item" data-page="relatives">
+                <span class="nav-icon icon-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2M5 5a3 3 0 0 0 0 6M19 5a3 3 0 0 1 0 6M2 18a5 5 0 0 1 3-4M22 18a5 5 0 0 0-3-4"/></svg></span>
+                <span class="nav-label">Qarindoshlarim</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="add-family">
-                ➕ Oila a’zomni qo‘shish
+            <button type="button" class="nav-item" data-page="tree">
+                <span class="nav-icon icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="5" rx="1.2"/><rect x="2" y="16" width="6" height="5" rx="1.2"/><rect x="16" y="16" width="6" height="5" rx="1.2"/><path d="M12 7.5v4.5M5 16v-4h14v4"/></svg></span>
+                <span class="nav-label">Oilamiz ko‘rinishi</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="add-relative">
-                ➕ Qarindosh qo‘shish
+            <button type="button" class="nav-item" data-page="birthdays">
+                <span class="nav-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21v-9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v9M5 15c2 2 4 2 7 0 3 2 5 2 7 0M12 10V7"/><path d="M12 2c2 2 2 4 0 5-2-1-2-3 0-5Z"/></svg></span>
+                <span class="nav-label">Tug‘ilgan kunlar</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="relatives">
-                👥 Qarindoshlar
+            <button type="button" class="nav-item" data-page="memories">
+                <span class="nav-icon icon-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21V11h8v10M6 21h12M12 3c-3 4-3 6 0 7 3-1 3-3 0-7Z"/><path d="M12 13v4"/></svg></span>
+                <span class="nav-label">Xotira kunlari</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
-
-            <button class="nav-item" data-page="tree">
-                🌳 Oila
-            </button>
-
-            <button class="nav-item" data-page="birthdays">
-                🎂 Tug‘ilgan kunlar
-            </button>
-
-            <button class="nav-item" data-page="memories">
-                🕯 Xotira kunlari
-            </button>
-
-            <button class="nav-item" data-page="requests">
-                🔗 Bog‘lanish so‘rovlari
-            </button>
-
-            <button class="nav-item" data-page="settings">
-                ⚙️ Sozlamalar
+            <button type="button" class="nav-item" data-page="settings">
+                <span class="nav-icon icon-slate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 2-1 3-2 1-3-.5-2 3L4 11v2l-2 2.5 2 3 3-.5 2 1 1 3h4l1-3 2-1 3 .5 2-3L20 13v-2l2-2.5-2-3-3 .5-2-1-1-3Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                <span class="nav-label">Sozlamalar</span>
+                
+                <span class="nav-arrow" aria-hidden="true">›</span>
             </button>
         </nav>
     </aside>
-
     <main class="content" id="content">
-
         <section id="home-page">
-
             <h1>Bosh sahifa</h1>
-            <p>Oila ilovasiga xush kelibsiz!</p>
-
-            <div class="stats">
-
-                <div class="stat-card blue">
-                    <span id="total-relatives">0</span>
-                    <p>Qarindoshlar</p>
+            <div class="group-banner">
+                <span class="nav-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2M5 5a3 3 0 0 0 0 6M19 5a3 3 0 0 1 0 6M2 18a5 5 0 0 1 3-4M22 18a5 5 0 0 0-3-4"/></svg></span>
+                <div>
+                    <span class="group-label">Oilaviy guruh</span>
+                    <strong id="group-name">Guruh tanlanmagan</strong>
                 </div>
-
-                <div class="stat-card green">
-                    <span id="total-families">0</span>
-                    <p>Oilalar</p>
-                </div>
-
-                <div class="stat-card sky">
-                    <span id="total-generations">0</span>
-                    <p>Avlodlar</p>
-                </div>
-
-                <div class="stat-card orange">
-                    <span id="upcoming-count">0</span>
-                    <p>Yaqin tug‘ilgan kunlar</p>
-                </div>
-
             </div>
-
+            <p>Oila ilovasiga xush kelibsiz!</p>
+            <div class="stats">
+                <div class="stat-card blue"><span id="total-relatives">0</span><p>Qarindoshlar</p></div>
+                <div class="stat-card green"><span id="total-families">0</span><p>Oilalar</p></div>
+                <div class="stat-card sky"><span id="total-generations">0</span><p>Avlodlar</p></div>
+                <div class="stat-card orange"><span id="upcoming-count">0</span><p>Yaqin tug‘ilgan kunlar</p></div>
+            </div>
             <div class="panel">
                 <h2>🎂 Yaqin tug‘ilgan kunlar</h2>
-                <div id="birthday-list">
-                    Ma’lumotlar mavjud emas.
-                </div>
+                <div id="birthday-list">Ma’lumotlar mavjud emas.</div>
             </div>
-
             <div class="panel">
-                <h2>🌳 Oila</h2>
+                <h2>🌳 Oilamiz ko‘rinishi</h2>
                 <p>Oila a’zolari va qarindoshlik aloqalari</p>
-
-                <button class="primary-button" data-page="tree">
-                    Oilani ko‘rish
-                </button>
+                <button class="primary-button" data-page="tree">Oilani ko‘rish</button>
             </div>
-
             <div class="panel">
                 <h2>🕯 Xotira kunlari</h2>
-                <div id="memory-list">
-                    Ma’lumotlar mavjud emas.
-                </div>
+                <div id="memory-list">Ma’lumotlar mavjud emas.</div>
             </div>
-
         </section>
-
     </main>
-
 </div>
-
-<footer>
-  Yaratuvchi:
-    <a href="https://t.me/shavkatovi4"
-       target="_blank"
-       rel="noopener noreferrer"
-       style="color:#287bb5; font-weight:bold;
-       text-decoration:none;">
-        @shavkatovi4
-    </a>
-</footer>
-
-<script src="app.js?v=3"></script>
-
+<script src="app.js?v=5"></script>
 </body>
 </html>
