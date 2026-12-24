@@ -3,6 +3,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const tg = window.Telegram?.WebApp;
 
+    // Interface language is personal; it does not modify any family-group setting.
+    const i18n = window.OilaI18n || {
+        languages: [["uz", "🇺🇿 Özbekça"]],
+        translate: text => text,
+        apply: () => {}
+    };
+    const languageKey = "oila.language." + (tg?.initDataUnsafe?.user?.id || "browser");
+    let language = "uz";
+    try {
+        const saved = localStorage.getItem(languageKey);
+        if (i18n.languages.some(([id]) => id === saved)) language = saved;
+    } catch { /* Storage may be blocked in some WebViews. */ }
+    const tr = text => i18n.translate(text, language);
+
     if (tg) {
         tg.ready();
         tg.expand();
@@ -18,28 +32,41 @@ document.addEventListener("DOMContentLoaded", () => {
     const content = document.getElementById("content");
     const sidebar = document.getElementById("sidebar");
     const menuToggle = document.getElementById("menu-toggle");
-    // Guruh nomi faqat interfeys uchun. Huquqlar serverda tekshiriladi.
+    // Guruh nomi faqat interfeys uçun. Huquqlar serverda tekshiriladi.
     const chat = tg?.initDataUnsafe?.chat;
     const groupName = document.getElementById("group-name");
     if (groupName && chat?.title && ["group", "supergroup"].includes(chat.type)) {
         groupName.textContent = chat.title;
+        groupName.setAttribute("data-no-translate", "");
     }
     const homeHTML = content.innerHTML;
 
     const titles = {
-        home: "Bosh sahifa",
+        home: "Boş sahifa",
         profile: "Men",
-        register: "O‘zimni ro‘yxatdan o‘tkazish",
+        register: "Özimni röyxatdan ötkaziş",
         family: "Oila a’zolarim",
-        "add-family": "Oila a’zomni qo‘shish",
-        "add-relative": "Qarindosh qo‘shish",
-        relatives: "Qarindoshlarim",
-        tree: "Oilamiz ko‘rinishi",
-        birthdays: "Tug‘ilgan kunlar",
+        "add-family": "Oila a’zomni qöşiş",
+        "add-relative": "Qarindoş qöşiş",
+        relatives: "Qarindoşlarim",
+        tree: "Oilamiz körinişi",
+        birthdays: "Tuğilgan kunlar",
         memories: "Xotira kunlari",
-        requests: "Bog‘lanish so‘rovlari",
+        requests: "Boğlaniş sörovlari",
         settings: "Sozlamalar"
     };
+
+    function updateMenuLanguage() {
+        document.documentElement.lang = language;
+        for (const button of sidebar.querySelectorAll(".nav-item")) {
+            const label = button.querySelector(".nav-label");
+            if (label && Object.hasOwn(titles, button.dataset.page)) {
+                label.textContent = tr(titles[button.dataset.page]);
+            }
+        }
+        menuToggle.setAttribute("aria-label", tr("Menyu"));
+        sidebar.querySelector("nav")?.setAttribute("aria-label", tr("Menyu"));
+    }
 
     function closeMenu() {
         sidebar.classList.remove("open");
@@ -68,12 +95,12 @@ document.addEventListener("DOMContentLoaded", () => {
     <button type="button" class="photo-button"
         id="photo-file-button"
         onclick="document.getElementById('photo-file').click()">
-        📁 Surat yuklash
+        📁 Surat yuklaş
     </button>
 
     <button type="button" class="photo-button" id="photo-camera-button"
         onclick="document.getElementById('photo-camera').click()" hidden>
-        📷 Suratga olish
+        📷 Suratga oliş
     </button>
 </div>
 
@@ -86,20 +113,20 @@ document.addEventListener("DOMContentLoaded", () => {
 <input type="hidden" id="photo-cropped" name="photo">
 
 <dialog id="photo-editor" class="photo-editor" aria-labelledby="photo-editor-title">
-    <h2 id="photo-editor-title">Suratni tahrirlash</h2>
-    <p class="crop-hint">Suratni ramka ichida siljiting va o‘lchamini sozlang.</p>
+    <h2 id="photo-editor-title">Suratni tahrirlaş</h2>
+    <p class="crop-hint">Suratni ramka içida siljiting va ölçamini sozlang.</p>
     <canvas id="crop-canvas" width="512" height="512" tabindex="0"
-            aria-label="Suratni siljitish uchun yo‘nalish tugmalaridan foydalaning"></canvas>
-    <label for="crop-zoom">Masshtab</label>
+            aria-label="Suratni siljitiş uçun yönaliş tugmalaridan foydalaning"></canvas>
+    <label for="crop-zoom">Masştab</label>
     <input id="crop-zoom" type="range" min="1" max="4" step="0.01" value="1">
     <div class="crop-actions">
-        <button type="button" class="photo-button" id="crop-left">↶ Chapga</button>
-        <button type="button" class="photo-button" id="crop-right">↷ O‘ngga</button>
-        <button type="button" class="photo-button" id="crop-reset">Tiklash</button>
+        <button type="button" class="photo-button" id="crop-left">↶ Çapga</button>
+        <button type="button" class="photo-button" id="crop-right">↷ Öngga</button>
+        <button type="button" class="photo-button" id="crop-reset">Tiklaş</button>
     </div>
     <div class="crop-actions">
-        <button type="button" class="photo-button" id="crop-cancel">Bekor qilish</button>
-        <button type="button" class="primary-button" id="crop-save">Saqlash</button>
+        <button type="button" class="photo-button" id="crop-cancel">Bekor qiliş</button>
+        <button type="button" class="primary-button" id="crop-save">Saqlaş</button>
     </div>
 </dialog>
 
@@ -119,16 +146,16 @@ document.addEventListener("DOMContentLoaded", () => {
     <option value="female">Ayol</option>
 </select>
 
-                <label>Tug‘ilgan sana *</label>
+                <label>Tuğilgan sana *</label>
                 <input type="date" required>
 
                 <label>Telefon raqami 🔒</label>
                 <input type="tel" placeholder="+998">
 
-                <p>Telefon raqami boshqalarga ko‘rinmaydi.</p>
+                <p>Telefon raqami boşqalarga körinmaydi.</p>
 
                 ${relative ? `
-                    <label>Qarindoshlik turi *</label>
+                    <label>Qarindoşlik turi *</label>
 <select id="relationship-type" name="relationship" required>
                         <option value="">Tanlang</option>
                         <option>Ota</option>
@@ -139,34 +166,34 @@ document.addEventListener("DOMContentLoaded", () => {
                         <option>Singil</option>
                         <option>Er</option>
                         <option>Rafiqa</option>
-                        <option>O‘g‘il</option>
+                        <option>Öğil</option>
                         <option>Qiz</option>
                         <option>Bobo</option>
                         <option>Buvi</option>
                         <option>Amaki</option>
                         <option>Amma</option>
-                        <option>Tog‘a</option>
+                        <option>Toğa</option>
                         <option>Xola</option>
                         <option>Jiyan</option>
-                        <option>Amakivachcha</option>
-                        <option>Opa-singilning turmush o‘rtog‘i</option>
+                        <option>Amakivaçça</option>
+                        <option>Opa-singilning turmuş örtoği</option>
                         <option>Qaynota</option>
                         <option>Qaynona</option>
-                        <option value="custom">Boshqa (qo‘lda yozish)</option>
+                        <option value="custom">Boşqa (qölda yoziş)</option>
 </select>
 
 <div id="custom-relationship" hidden>
-    <label>Qarindoshlik turini yozing *</label>
+    <label>Qarindoşlik turini yozing *</label>
     <input type="text"
            id="relationship-custom"
            name="relationship_custom"
-           placeholder="Qarindoshlik turini kiriting"
+           placeholder="Qarindoşlik turini kiriting"
            maxlength="100"
            disabled>
 </div>
 
                     <details style="margin-top:20px">
-                        <summary>Qo‘shimcha ma’lumotlar</summary>
+                        <summary>Qöşimça ma’lumotlar</summary>
 
                         <label>Holati</label>
                         <select id="person-status">
@@ -184,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <br><br>
 
                 <button class="primary-button" type="submit">
-                    Saqlash
+                    Saqlaş
                 </button>
 
             </form>
@@ -231,11 +258,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="panel compact-panel">
                         <button class="section-link" data-page="requests">
                             <span class="nav-icon icon-purple">🔗</span>
-                            <span class="section-link-text">Bog‘lanish so‘rovlari</span>
+                            <span class="section-link-text">Boğlaniş sörovlari</span>
                             <span class="nav-arrow" aria-hidden="true">›</span>
                         </button>
                     </div>
-                    ${personForm("Shaxsiy ma’lumotlar", false, true)}
+                    ${personForm("Şaxsiy ma’lumotlar", false, true)}
                 `;
                 break;
 
@@ -255,8 +282,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 content.innerHTML = `
                     <h1>${titles[page]}</h1>
                     <div class="panel">
-                        <input type="search" aria-label="Qidirish"
-                            placeholder="${isFamily ? "Oila a’zolarini qidirish..." : "Qarindoshlarni qidirish..."}">
+                        <input type="search" aria-label="Qidiriş"
+                            placeholder="${isFamily ? "Oila a’zolarini qidiriş..." : "Qarindoşlarni qidiriş..."}">
                         <p>Ma’lumotlar mavjud emas.</p>
                         <button type="button" class="primary-button" data-page="${addPage}">
                             + ${titles[addPage]}
@@ -268,18 +295,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
             case "tree":
                 content.innerHTML = `
-                    <h1>🌳 Oilamiz ko‘rinishi</h1>
+                    <h1>🌳 Oilamiz körinişi</h1>
 
                     <div class="panel">
 
-                        <label>Oila bo‘limini tanlang</label>
+                        <label>Oila bölimini tanlang</label>
 
                         <select>
                             <option>Butun oila</option>
                             <option>Ota tomoni</option>
                             <option>Ona tomoni</option>
-                            <option>Turmush o‘rtog‘im tomoni</option>
-                            <option>Tanlangan qarindoshlar</option>
+                            <option>Turmuş örtoğim tomoni</option>
+                            <option>Tanlangan qarindoşlar</option>
                         </select>
 
                         <div style="padding:40px 10px;text-align:center">
@@ -288,7 +315,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         </div>
 
                         <button class="primary-button" disabled>
-                            PNG formatida saqlash
+                            PNG formatida saqlaş
                         </button>
 
                     </div>
@@ -297,8 +324,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             case "birthdays":
                 content.innerHTML = emptyPage(
-                    "🎂 Tug‘ilgan kunlar",
-                    "Yaqin tug‘ilgan kunlar mavjud emas."
+                    "🎂 Tuğilgan kunlar",
+                    "Yaqin tuğilgan kunlar mavjud emas."
                 );
                 break;
 
@@ -312,14 +339,14 @@ document.addEventListener("DOMContentLoaded", () => {
             case "requests":
                 content.innerHTML = `
                     <button class="back-button" data-page="profile">← Men</button>
-                    <h1>🔗 Bog‘lanish so‘rovlari</h1>
+                    <h1>🔗 Boğlaniş sörovlari</h1>
                     <div class="panel">
-                        <h2>Kelgan so‘rovlar</h2>
-                        <p>Yangi so‘rovlar mavjud emas.</p>
+                        <h2>Kelgan sörovlar</h2>
+                        <p>Yangi sörovlar mavjud emas.</p>
                     </div>
                     <div class="panel">
-                        <h2>Yuborilgan so‘rovlar</h2>
-                        <p>Yuborilgan so‘rovlar mavjud emas.</p>
+                        <h2>Yuborilgan sörovlar</h2>
+                        <p>Yuborilgan sörovlar mavjud emas.</p>
                     </div>
                 `;
                 break;
@@ -329,25 +356,34 @@ document.addEventListener("DOMContentLoaded", () => {
                     <h1>⚙️ Sozlamalar</h1>
 
                     <div class="panel">
-                        <h2>Bildirishnomalar</h2>
+                        <label for="interface-language">Ilova tili</label>
+                        <select id="interface-language" data-no-translate>
+                            ${i18n.languages.map(([id, label]) =>
+                                `<option value="${id}" ${id === language ? "selected" : ""}>${label}</option>`
+                            ).join("")}
+                        </select>
+                    </div>
 
-                        <label>Xabar yuborish vaqti</label>
+                    <div class="panel">
+                        <h2>Bildirişnomalar</h2>
+
+                        <label>Xabar yuboriş vaqti</label>
                         <input type="time" value="08:00">
 
                         <br><br>
 
                         <button class="primary-button" disabled>
-                            Saqlash
+                            Saqlaş
                         </button>
                     </div>
 
                     <div class="panel">
                         <h2>Maxfiylik</h2>
-                        <p>Telefon raqamlari yashirilgan.</p>
+                        <p>Telefon raqamlari yaşirilgan.</p>
                     </div>
                     <div class="panel author-panel">
                         <div class="author-logo">🌳 Oila</div>
-                        <p>Yaratuvchi:
+                        <p>Yaratuvçi:
                             <a href="https://t.me/shavkatovi4" target="_blank"
                                rel="noopener noreferrer">@shavkatovi4</a>
                         </p>
@@ -355,6 +391,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 `;
                 break;
         }
+
+        // Preserve canonical Uzbek relationship values when translating option labels.
+        for (const option of content.querySelectorAll("option:not([value])")) {
+            option.value = option.textContent.trim();
+        }
+        i18n.apply(content, language);
+        const selector = document.getElementById("interface-language");
+        if (selector) selector.setAttribute("aria-label", tr("Ilova tili"));
+        updateMenuLanguage();
 
         const person = document.getElementById("person-form");
         if (person) setupPhotoEditor(person);
@@ -379,6 +424,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.addEventListener("change", event => {
 
+        if (event.target.id === "interface-language") {
+            const selected = event.target.value;
+            if (!i18n.languages.some(([id]) => id === selected)) return;
+            language = selected;
+            try { localStorage.setItem(languageKey, language); } catch {}
+            showPage("settings");
+            document.getElementById("interface-language")?.focus();
+            return;
+        }
+
         if (event.target.id === "person-status") {
 
             document.getElementById("death-fields").hidden =
@@ -392,8 +447,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             event.preventDefault();
 
-            const message =
-                "Ma’lumotlar bazasi hali ulanmagan.";
+            const message = tr("Ma’lumotlar bazasi hali ulanmagan.");
 
             if (tg?.initData && tg.isVersionAtLeast("6.2")) {
                 tg.showAlert(message);
@@ -402,7 +456,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
-    // Suratni tanlash, tahrirlash va 512 × 512 formatida saqlash
+    // Suratni tanlash, tahrirlaş va 512 × 512 formatida saqlaş
     function setupPhotoEditor(form) {
         const find = id => form.querySelector("#" + id);
         const dialog = find("photo-editor");
@@ -482,7 +536,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!dialog.open) dialog.showModal();
             } catch {
                 if (current === loadId && form.isConnected) {
-                    alert("Suratni ochib bo‘lmadi. JPG, PNG yoki WebP formatini tanlang.");
+                    alert(tr("Suratni oçib bölmadi. JPG, PNG yoki WebP formatini tanlang."));
                 }
             } finally {
                 if (url) URL.revokeObjectURL(url);
@@ -547,7 +601,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!cropped.value) {
                 event.preventDefault();
                 event.stopPropagation();
-                alert("Iltimos, surat qo‘shing va saqlang!");
+                alert(tr("Iltimos, surat qöşing va saqlang!"));
             }
         });
     }
@@ -573,7 +627,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ? "female"
             : "male";
     });
-// Qarindoshlik turini qo‘lda kiritish
+// Qarindoşlik turini qölda kiritish
 document.addEventListener("change", event => {
 
     if (event.target.id !== "relationship-type") return;
