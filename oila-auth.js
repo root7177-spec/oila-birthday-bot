@@ -243,14 +243,39 @@
     // Self-registration phase. Preserve the existing form and admin UI.
     // Synthetic profiles and compressed test pictures only; no telephone numbers.
     const profileText = {
-        uz: ["Sinov rejimi: familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Faqat sinov suratini yuklang. Telefon hozirça saqlanmaydi.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang.", "Surat (ixtiyoriy)", "Surat siqilmoqda…", "Surat saqlanmoqda…", "✅ Anketa va surat saqlandi.", "Anketa saqlandi, surat saqlangani tasdiqlanmadi. Qayta urinib köring.", "Saqlangan surat yuklanmadi. Anketani qayta oçib köring.", "Suratni tayyorlab bölmadi. Boşqa surat tanlang.", "✅ Anketa va surat saqlandi. Eski suratni tozalaş keyinroq tekşiriladi."],
-        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Загружайте только тестовое изображение. Телефон пока не сохраняется.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново.", "Фото (необязательно)", "Сжатие фото…", "Сохранение фото…", "✅ Анкета и фото сохранены.", "Анкета сохранена, сохранение фото не подтверждено. Попробуйте снова.", "Не удалось загрузить сохранённое фото. Откройте анкету повторно.", "Не удалось подготовить фото. Выберите другое изображение.", "✅ Анкета и фото сохранены. Удаление старого фото требует проверки."],
-        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Yalnızca test görseli yükleyin. Telefon henüz kaydedilmez.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin.", "Fotoğraf (isteğe bağlı)", "Fotoğraf sıkıştırılıyor…", "Fotoğraf kaydediliyor…", "✅ Profil ve fotoğraf kaydedildi.", "Profil kaydedildi ancak fotoğrafın kaydedildiği doğrulanamadı. Tekrar deneyin.", "Kayıtlı fotoğraf yüklenemedi. Profili yeniden açın.", "Fotoğraf hazırlanamadı. Başka bir görsel seçin.", "✅ Profil ve fotoğraf kaydedildi. Eski fotoğrafın silinmesi kontrol edilmeli."],
-        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Upload a test image only. Phone numbers are not saved yet.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it.", "Photo (optional)", "Compressing photo…", "Saving photo…", "✅ Profile and photo saved.", "Profile saved, but photo saving was not confirmed. Try again.", "Could not load the saved photo. Reopen the profile.", "Could not prepare the photo. Choose another image.", "✅ Profile and photo saved. Old photo cleanup needs checking."],
-        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Тек сынақ суретін жүктеңіз. Телефон әзірге сақталмайды.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз.", "Сурет (міндетті емес)", "Сурет сығылуда…", "Сурет сақталуда…", "✅ Сауалнама мен сурет сақталды.", "Сауалнама сақталды, суреттің сақталуы расталмады. Қайталап көріңіз.", "Сақталған сурет жүктелмеді. Сауалнаманы қайта ашыңыз.", "Суретті дайындау мүмкін болмады. Басқа суретті таңдаңыз.", "✅ Сауалнама мен сурет сақталды. Ескі суреттің жойылуын тексеру қажет."],
-        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Yalnız sınaq şəkli yükləyin. Telefon hələ saxlanılmır.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin.", "Şəkil (istəyə bağlı)", "Şəkil sıxılır…", "Şəkil saxlanılır…", "✅ Anket və şəkil saxlanıldı.", "Anket saxlanıldı, lakin şəklin saxlanılması təsdiqlənmədi. Yenidən cəhd edin.", "Saxlanılmış şəkil yüklənmədi. Anketi yenidən açın.", "Şəkli hazırlamaq mümkün olmadı. Başqa şəkil seçin.", "✅ Anket və şəkil saxlanıldı. Köhnə şəklin silinməsi yoxlanılmalıdır."],
-        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед. Телефон ҳоло сабт намешавад.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
+        uz: ["Sinov rejimi: familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Faqat sinov suratini yuklang.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang.", "Surat (ixtiyoriy)", "Surat siqilmoqda…", "Surat saqlanmoqda…", "✅ Anketa va surat saqlandi.", "Anketa saqlandi, surat saqlangani tasdiqlanmadi. Qayta urinib köring.", "Saqlangan surat yuklanmadi. Anketani qayta oçib köring.", "Suratni tayyorlab bölmadi. Boşqa surat tanlang.", "✅ Anketa va surat saqlandi. Eski suratni tozalaş keyinroq tekşiriladi."],
+        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Загружайте только тестовое изображение.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново.", "Фото (необязательно)", "Сжатие фото…", "Сохранение фото…", "✅ Анкета и фото сохранены.", "Анкета сохранена, сохранение фото не подтверждено. Попробуйте снова.", "Не удалось загрузить сохранённое фото. Откройте анкету повторно.", "Не удалось подготовить фото. Выберите другое изображение.", "✅ Анкета и фото сохранены. Удаление старого фото требует проверки."],
+        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Yalnızca test görseli yükleyin.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin.", "Fotoğraf (isteğe bağlı)", "Fotoğraf sıkıştırılıyor…", "Fotoğraf kaydediliyor…", "✅ Profil ve fotoğraf kaydedildi.", "Profil kaydedildi ancak fotoğrafın kaydedildiği doğrulanamadı. Tekrar deneyin.", "Kayıtlı fotoğraf yüklenemedi. Profili yeniden açın.", "Fotoğraf hazırlanamadı. Başka bir görsel seçin.", "✅ Profil ve fotoğraf kaydedildi. Eski fotoğrafın silinmesi kontrol edilmeli."],
+        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Upload a test image only.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it.", "Photo (optional)", "Compressing photo…", "Saving photo…", "✅ Profile and photo saved.", "Profile saved, but photo saving was not confirmed. Try again.", "Could not load the saved photo. Reopen the profile.", "Could not prepare the photo. Choose another image.", "✅ Profile and photo saved. Old photo cleanup needs checking."],
+        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Тек сынақ суретін жүктеңіз.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз.", "Сурет (міндетті емес)", "Сурет сығылуда…", "Сурет сақталуда…", "✅ Сауалнама мен сурет сақталды.", "Сауалнама сақталды, суреттің сақталуы расталмады. Қайталап көріңіз.", "Сақталған сурет жүктелмеді. Сауалнаманы қайта ашыңыз.", "Суретті дайындау мүмкін болмады. Басқа суретті таңдаңыз.", "✅ Сауалнама мен сурет сақталды. Ескі суреттің жойылуын тексеру қажет."],
+        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Yalnız sınaq şəkli yükləyin.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin.", "Şəkil (istəyə bağlı)", "Şəkil sıxılır…", "Şəkil saxlanılır…", "✅ Anket və şəkil saxlanıldı.", "Anket saxlanıldı, lakin şəklin saxlanılması təsdiqlənmədi. Yenidən cəhd edin.", "Saxlanılmış şəkil yüklənmədi. Anketi yenidən açın.", "Şəkli hazırlamaq mümkün olmadı. Başqa şəkil seçin.", "✅ Anket və şəkil saxlanıldı. Köhnə şəklin silinməsi yoxlanılmalıdır."],
+        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
     };
+    const phoneText = {
+        uz: ["Telefon raqami (ixtiyoriy) 🔒", "Ilovada faqat özingiz körasiz. Sinov uçun +998000000001 kabi şartli raqam kiriting.", "Faqat +998000000001 kabi sinov raqamini kiriting yoki maydonni böş qoldiring.", "Telefon raqami yuklanmadi. Anketani qayta oçing.", "Telefon raqami saqlanmoqda…", "✅ Telefon raqami saqlandi.", "✅ Telefon raqami öçirildi.", "Telefon raqami saqlangani tasdiqlanmadi. Qayta urinib köring."],
+        ru: ["Телефон (необязательно) 🔒", "В приложении номер виден только вам. Для теста введите условный номер, например +998000000001.", "Введите только тестовый номер, например +998000000001, или оставьте поле пустым.", "Не удалось загрузить номер. Откройте анкету повторно.", "Сохранение номера…", "✅ Телефон сохранён.", "✅ Телефон удалён.", "Сохранение телефона не подтверждено. Попробуйте снова."],
+        tr: ["Telefon (isteğe bağlı) 🔒", "Numarayı uygulamada yalnızca siz görebilirsiniz. Test için +998000000001 gibi bir örnek numara girin.", "Yalnızca +998000000001 gibi bir test numarası girin veya alanı boş bırakın.", "Telefon numarası yüklenemedi. Profili yeniden açın.", "Telefon kaydediliyor…", "✅ Telefon kaydedildi.", "✅ Telefon silindi.", "Telefonun kaydedildiği doğrulanamadı. Tekrar deneyin."],
+        en: ["Phone (optional) 🔒", "Only you can see the number in the app. Enter a test value such as +998000000001.", "Use a test number such as +998000000001 or leave the field empty.", "Could not load the phone number. Reopen the profile.", "Saving phone number…", "✅ Phone saved.", "✅ Phone removed.", "Phone saving was not confirmed. Try again."],
+        kk: ["Телефон (міндетті емес) 🔒", "Қолданбада нөмірді тек өзіңіз көресіз. Сынақ үшін +998000000001 сияқты шартты нөмірді енгізіңіз.", "Тек +998000000001 сияқты сынақ нөмірін енгізіңіз немесе өрісті бос қалдырыңыз.", "Телефон нөмірі жүктелмеді. Сауалнаманы қайта ашыңыз.", "Телефон нөмірі сақталуда…", "✅ Телефон сақталды.", "✅ Телефон жойылды.", "Телефонның сақталуы расталмады. Қайталап көріңіз."],
+        az: ["Telefon (istəyə bağlı) 🔒", "Tətbiqdə nömrəni yalnız özünüz görə bilərsiniz. Sınaq üçün +998000000001 kimi şərti nömrə daxil edin.", "Yalnız +998000000001 kimi sınaq nömrəsi daxil edin və ya sahəni boş saxlayın.", "Telefon nömrəsi yüklənmədi. Anketi yenidən açın.", "Telefon nömrəsi saxlanılır…", "✅ Telefon saxlanıldı.", "✅ Telefon silindi.", "Telefonun saxlanılması təsdiqlənmədi. Yenidən cəhd edin."],
+        tg: ["Телефон (ихтиёрӣ) 🔒", "Дар барнома рақамро танҳо худатон мебинед. Барои санҷиш рақами шартӣ, масалан +998000000001, ворид кунед.", "Танҳо рақами санҷишӣ, масалан +998000000001, ворид кунед ё майдонро холӣ гузоред.", "Рақами телефон бор нашуд. Саволномаро аз нав кушоед.", "Рақами телефон сабт мешавад…", "✅ Телефон сабт шуд.", "✅ Телефон нест карда шуд.", "Сабти телефон тасдиқ нашуд. Аз нав кӯшиш кунед."]
+    };
+
+    const TEST_PHONE = /^\+99800000000[0-9]$/;
+
+    function checkedPhoneInput(value) {
+        if (typeof value !== "string" || value.length > 40) return { error: true };
+        const trimmed = value.trim();
+        if (!trimmed) return { value: null };
+        if (!/^[+0-9 ()-]+$/.test(trimmed)) return { error: true };
+        const normalized = trimmed.replace(/[ ()-]/g, "");
+        return TEST_PHONE.test(normalized) ? { value: normalized } : { error: true };
+    }
+
+    function validLoadedPhone(value) {
+        return value === null || (typeof value === "string" && TEST_PHONE.test(value));
+    }
+
     const selfForms = new WeakMap();
 
     async function profileRequest(path, payload = {}) {
@@ -353,8 +378,8 @@
             color: "#805622", borderRadius: "9px", fontSize: "14px", lineHeight: "1.5"
         });
         form.prepend(hint);
-        // Keep the existing crop editor. Make the photo optional during
-        // testing, and leave the private telephone field disabled and hidden.
+        // Keep the existing crop editor and the separate optional phone
+        // field. Only the verified self form gets private-phone controls.
         const photoLabel = form.querySelector(".photo-preview")?.previousElementSibling;
         const preview = form.querySelector("#photo-preview");
         const placeholder = form.querySelector("#photo-placeholder");
@@ -369,10 +394,39 @@
             photoLabel.setAttribute("data-no-translate", "");
         }
         const phone = form.querySelector('input[type="tel"]');
-        for (const element of [phone?.previousElementSibling, phone, phone?.nextElementSibling]) {
-            if (element) element.style.display = "none";
+        const phoneLabels = phoneText[document.documentElement.lang] || phoneText.uz;
+        let phoneStatus = null;
+        if (phone) {
+            const label = phone.previousElementSibling;
+            const help = phone.nextElementSibling;
+            phone.id = "oila-private-phone";
+            phone.disabled = true;
+            phone.required = false;
+            phone.autocomplete = "off";
+            phone.inputMode = "tel";
+            phone.maxLength = 40;
+            phone.removeAttribute("placeholder");
+            if (label) {
+                label.textContent = phoneLabels[0];
+                label.setAttribute("for", phone.id);
+                label.setAttribute("data-no-translate", "");
+            }
+            if (help) {
+                help.id = "oila-private-phone-help";
+                help.textContent = phoneLabels[1];
+                help.setAttribute("data-no-translate", "");
+                phone.setAttribute("aria-describedby", help.id);
+            }
+            phoneStatus = node("p");
+            phoneStatus.id = "oila-private-phone-status";
+            phoneStatus.setAttribute("data-no-translate", "");
+            phoneStatus.setAttribute("role", "status");
+            phoneStatus.setAttribute("aria-live", "polite");
+            Object.assign(phoneStatus.style, { margin: "6px 0", lineHeight: "1.4", fontSize: "14px" });
+            phoneStatus.hidden = true;
+            (help || phone).insertAdjacentElement("afterend", phoneStatus);
+            phone.addEventListener("input", () => phoneMessage(null));
         }
-        if (phone) phone.disabled = true;
         for (const name of ["surname", "first_name", "patronymic"]) {
             fields[name].removeAttribute("placeholder");
             fields[name].maxLength = 100;
@@ -380,6 +434,7 @@
         }
         fields.birth_date.max = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
         const status = node("p");
+        status.id = "oila-profile-status";
         status.setAttribute("data-no-translate", "");
         status.setAttribute("role", "status");
         status.setAttribute("aria-live", "polite");
@@ -391,6 +446,15 @@
         status.insertAdjacentElement("afterend", reload);
 
         let attempted = false, busy = false, loaded = false, editable = false;
+        let phoneLoaded = false, savedPhone = null, phonePending = false;
+        function phoneMessage(i, tone = "neutral") {
+            if (!phoneStatus) return;
+            const text = i === null ? "" : phoneLabels[i];
+            if (phoneStatus.textContent !== text) phoneStatus.textContent = text;
+            phoneStatus.hidden = i === null;
+            phoneStatus.style.color = tone === "error" ? "#a23b24" :
+                tone === "success" ? "#227345" : "#526e83";
+        }
         function message(i, tone = "neutral") {
             const text = labels[i];
             if (status.textContent !== text) status.textContent = text;
@@ -399,6 +463,7 @@
         function disable(disabled) {
             for (const input of Object.values(fields)) input.disabled = disabled;
             for (const control of photoControls) if (control) control.disabled = disabled || !photoReady;
+            if (phone) phone.disabled = disabled || !phoneLoaded;
             saveButton.disabled = disabled;
             reload.disabled = busy;
         }
@@ -427,13 +492,19 @@
             busy = true;
             loaded = false;
             editable = false;
+            phoneLoaded = false;
+            savedPhone = null;
+            phonePending = false;
+            if (phone) phone.value = "";
+            phoneMessage(null);
             reload.hidden = true;
             disable(true);
             message(1);
             try {
-                // Request both the verified profile and its private image together.
-                // The server verifies access once, not once per download.
-                const data = await profileRequest("/api/profile/get", { includePhoto: photoReady });
+                // Load all fields in one verified request. The server reads
+                // the optional image and private phone in parallel.
+                const data = await profileRequest("/api/profile/get",
+                    { includePhoto: photoReady, includePhone: !!phone });
                 if (data.profile !== null && !isProfileData(data.profile)) throw new Error("invalid_response");
                 if (!form.isConnected) return;
                 fill(data.profile);
@@ -441,6 +512,17 @@
                 editable = !data.profile || data.profile.status === "alive";
                 displayPhoto(null);
                 message(editable ? (data.profile ? 4 : 3) : 11);
+                if (phone) {
+                    if (!data.phone_error && Object.hasOwn(data, "phone") && validLoadedPhone(data.phone)) {
+                        phoneLoaded = true;
+                        savedPhone = data.phone;
+                        phone.value = savedPhone ?? "";
+                    } else {
+                        // Unknown value is not an empty phone. Keep it
+                        // disabled so another edit cannot clear it by mistake.
+                        phoneMessage(3, "error");
+                    }
+                }
                 if (photoReady && data.profile?.has_photo) {
                     try {
                         // Only fall back if an older server has not implemented
@@ -493,6 +575,20 @@
                 return;
             }
             if (!person.patronymic) person.patronymic = null;
+            const payload = { person };
+            if (phone && phoneLoaded) {
+                const checked = checkedPhoneInput(phone.value);
+                if (checked.error) {
+                    phoneMessage(2, "error");
+                    phone.focus();
+                    return;
+                }
+                // Omit an unchanged or unavailable number. After an
+                // unconfirmed save explicitly retry the desired value,
+                // even if the user changed it back to the previous value.
+                if (checked.value !== savedPhone || phonePending) payload.phone = checked.value;
+            }
+            let sentPhone = false;
             busy = true;
             disable(true);
             reload.hidden = true;
@@ -510,11 +606,29 @@
                 }
                 if (!form.isConnected) return;
                 message(5);
-                const data = await profileRequest("/api/profile/save", { person });
+                if (Object.hasOwn(payload, "phone")) {
+                    sentPhone = true;
+                    phonePending = true;
+                    phoneMessage(4);
+                }
+                const data = await profileRequest("/api/profile/save", payload);
                 if (!isProfileData(data.profile)) throw new Error("invalid_response");
                 if (!form.isConnected) return;
                 fill(data.profile);
                 editable = data.profile.status === "alive";
+                if (sentPhone) {
+                    if (!data.phone_error && Object.hasOwn(data, "phone") &&
+                        validLoadedPhone(data.phone) && data.phone === payload.phone) {
+                        phonePending = false;
+                        savedPhone = data.phone;
+                        phone.value = savedPhone ?? "";
+                        phoneMessage(savedPhone === null ? 6 : 5, "success");
+                    } else {
+                        // Core profile was saved. Keep the user's input and
+                        // the independent private-write warning for a retry.
+                        phoneMessage(7, "error");
+                    }
+                }
                 if (!photo) {
                     message(6, "success");
                     return;
@@ -536,6 +650,8 @@
                 if (form.isConnected) {
                     const i = errorLabel(error);
                     message(i, "error");
+                    if (sentPhone) phoneMessage(
+                        ["invalid_phone", "test_phone_only"].includes(error?.message) ? 2 : 7, "error");
                     if (i === 11 || i === 12) {
                         editable = false;
                         reload.hidden = false;
