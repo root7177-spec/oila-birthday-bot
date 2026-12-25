@@ -241,15 +241,15 @@
     }
 
     // Self-registration phase. Preserve the existing form and admin UI.
-    // Only test profile fields are sent; never send photos or telephone numbers.
+    // Synthetic profiles and compressed test pictures only; no telephone numbers.
     const profileText = {
-        uz: ["Sinov rejimi: Familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Surat va telefon hozirça saqlanmaydi.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang."],
-        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Фото и телефон пока не сохраняются.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново."],
-        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Fotoğraf ve telefon henüz kaydedilmez.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin."],
-        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Photos and phone numbers are not saved yet.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it."],
-        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Фото мен телефон әзірге сақталмайды.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз."],
-        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Foto və telefon hələ saxlanılmır.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin."],
-        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Сурат ва телефон ҳоло сабт намешаванд.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед."]
+        uz: ["Sinov rejimi: familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Faqat sinov suratini yuklang. Telefon hozirça saqlanmaydi.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang.", "Surat (ixtiyoriy)", "Surat siqilmoqda…", "Surat saqlanmoqda…", "✅ Anketa va surat saqlandi.", "Anketa saqlandi, surat saqlangani tasdiqlanmadi. Qayta urinib köring.", "Saqlangan surat yuklanmadi. Anketani qayta oçib köring.", "Suratni tayyorlab bölmadi. Boşqa surat tanlang.", "✅ Anketa va surat saqlandi. Eski suratni tozalaş keyinroq tekşiriladi."],
+        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Загружайте только тестовое изображение. Телефон пока не сохраняется.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново.", "Фото (необязательно)", "Сжатие фото…", "Сохранение фото…", "✅ Анкета и фото сохранены.", "Анкета сохранена, сохранение фото не подтверждено. Попробуйте снова.", "Не удалось загрузить сохранённое фото. Откройте анкету повторно.", "Не удалось подготовить фото. Выберите другое изображение.", "✅ Анкета и фото сохранены. Удаление старого фото требует проверки."],
+        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Yalnızca test görseli yükleyin. Telefon henüz kaydedilmez.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin.", "Fotoğraf (isteğe bağlı)", "Fotoğraf sıkıştırılıyor…", "Fotoğraf kaydediliyor…", "✅ Profil ve fotoğraf kaydedildi.", "Profil kaydedildi ancak fotoğrafın kaydedildiği doğrulanamadı. Tekrar deneyin.", "Kayıtlı fotoğraf yüklenemedi. Profili yeniden açın.", "Fotoğraf hazırlanamadı. Başka bir görsel seçin.", "✅ Profil ve fotoğraf kaydedildi. Eski fotoğrafın silinmesi kontrol edilmeli."],
+        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Upload a test image only. Phone numbers are not saved yet.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it.", "Photo (optional)", "Compressing photo…", "Saving photo…", "✅ Profile and photo saved.", "Profile saved, but photo saving was not confirmed. Try again.", "Could not load the saved photo. Reopen the profile.", "Could not prepare the photo. Choose another image.", "✅ Profile and photo saved. Old photo cleanup needs checking."],
+        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Тек сынақ суретін жүктеңіз. Телефон әзірге сақталмайды.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз.", "Сурет (міндетті емес)", "Сурет сығылуда…", "Сурет сақталуда…", "✅ Сауалнама мен сурет сақталды.", "Сауалнама сақталды, суреттің сақталуы расталмады. Қайталап көріңіз.", "Сақталған сурет жүктелмеді. Сауалнаманы қайта ашыңыз.", "Суретті дайындау мүмкін болмады. Басқа суретті таңдаңыз.", "✅ Сауалнама мен сурет сақталды. Ескі суреттің жойылуын тексеру қажет."],
+        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Yalnız sınaq şəkli yükləyin. Telefon hələ saxlanılmır.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin.", "Şəkil (istəyə bağlı)", "Şəkil sıxılır…", "Şəkil saxlanılır…", "✅ Anket və şəkil saxlanıldı.", "Anket saxlanıldı, lakin şəklin saxlanılması təsdiqlənmədi. Yenidən cəhd edin.", "Saxlanılmış şəkil yüklənmədi. Anketi yenidən açın.", "Şəkli hazırlamaq mümkün olmadı. Başqa şəkil seçin.", "✅ Anket və şəkil saxlanıldı. Köhnə şəklin silinməsi yoxlanılmalıdır."],
+        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед. Телефон ҳоло сабт намешавад.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
     };
     const selfForms = new WeakMap();
 
@@ -275,13 +275,64 @@
         }
     }
 
+    const PHOTO_SIZE = 320;
+    const MAX_PHOTO_BYTES = 80 * 1024;
+    const MAX_CROP_BASE64 = 1500000;
+    const PHOTO_PREFIX = "data:image/jpeg;base64,";
+
+    function jpegBytes(data, maxLength) {
+        if (typeof data !== "string" || !data.startsWith(PHOTO_PREFIX) ||
+            data.length > PHOTO_PREFIX.length + maxLength) return null;
+        const base64 = data.slice(PHOTO_PREFIX.length);
+        if (!base64 || base64.length % 4 !== 0 ||
+            !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+        return base64.length * 3 / 4 - (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
+    }
+
+    function loadJpeg(data, maxLength) {
+        if (!jpegBytes(data, maxLength)) throw new Error("invalid_photo");
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error("invalid_photo"));
+            image.src = data;
+        });
+    }
+
+    async function compressPhoto(crop) {
+        // The existing 512px editor stays untouched. Only its final square
+        // crop is decoded, resized and re-encoded: never upload the original.
+        const image = await loadJpeg(crop, MAX_CROP_BASE64);
+        if (image.naturalWidth !== 512 || image.naturalHeight !== 512) throw new Error("invalid_photo");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = PHOTO_SIZE;
+        try {
+            const ctx = canvas.getContext("2d", { alpha: false });
+            if (!ctx) throw new Error("invalid_photo");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(image, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            const maximum = Math.ceil(MAX_PHOTO_BYTES / 3) * 4;
+            for (const quality of [0.75, 0.65, 0.55, 0.45, 0.35, 0.25, 0.15]) {
+                const data = canvas.toDataURL("image/jpeg", quality);
+                const bytes = jpegBytes(data, maximum);
+                if (bytes && bytes <= MAX_PHOTO_BYTES) return data;
+            }
+            throw new Error("invalid_photo");
+        } finally {
+            canvas.width = canvas.height = 0;
+        }
+    }
+
     function isProfileData(person) {
         return person && typeof person.surname === "string" &&
             typeof person.first_name === "string" &&
             (person.patronymic === null || typeof person.patronymic === "string") &&
             ["male", "female"].includes(person.gender) &&
             typeof person.birth_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(person.birth_date) &&
-            ["alive", "deceased"].includes(person.status);
+            ["alive", "deceased"].includes(person.status) && typeof person.has_photo === "boolean";
     }
 
     function initSelfForm(form) {
@@ -302,23 +353,28 @@
             color: "#805622", borderRadius: "9px", fontSize: "14px", lineHeight: "1.5"
         });
         form.prepend(hint);
-        // Hide only these unfinished fields in the self-profile test. Do not
-        // remove DOM nodes or change the crop editor in other forms.
-        const photoPreview = form.querySelector(".photo-preview");
+        // Keep the existing crop editor. Make the photo optional during
+        // testing, and leave the private telephone field disabled and hidden.
+        const photoLabel = form.querySelector(".photo-preview")?.previousElementSibling;
+        const preview = form.querySelector("#photo-preview");
+        const placeholder = form.querySelector("#photo-placeholder");
+        const cropped = form.querySelector("#photo-cropped");
+        const dialog = form.querySelector("#photo-editor");
+        const photoControls = ["photo-file", "photo-camera", "photo-file-button",
+            "photo-camera-button", "crop-save"].map(id => form.querySelector("#" + id));
+        // Fail closed if the deployed base form does not contain its editor.
+        const photoReady = !!(preview && placeholder && cropped && dialog && photoControls.every(Boolean));
+        if (photoLabel) {
+            photoLabel.textContent = labels[13];
+            photoLabel.setAttribute("data-no-translate", "");
+        }
         const phone = form.querySelector('input[type="tel"]');
-        const unfinished = [photoPreview?.previousElementSibling, photoPreview,
-            form.querySelector(".photo-buttons"), phone?.previousElementSibling, phone,
-            phone?.nextElementSibling];
-        for (const element of unfinished) if (element) element.style.display = "none";
-        for (const id of ["photo-file", "photo-camera", "photo-file-button", "photo-camera-button"]) {
-            const input = form.querySelector("#" + id);
-            if (input) input.disabled = true;
+        for (const element of [phone?.previousElementSibling, phone, phone?.nextElementSibling]) {
+            if (element) element.style.display = "none";
         }
         if (phone) phone.disabled = true;
-        fields.surname.placeholder = "Sinovov";
-        fields.first_name.placeholder = "Sinov";
-        fields.patronymic.placeholder = "Sinov";
         for (const name of ["surname", "first_name", "patronymic"]) {
+            fields[name].removeAttribute("placeholder");
             fields[name].maxLength = 100;
             fields[name].autocomplete = "off";
         }
@@ -342,7 +398,18 @@
         }
         function disable(disabled) {
             for (const input of Object.values(fields)) input.disabled = disabled;
+            for (const control of photoControls) if (control) control.disabled = disabled || !photoReady;
             saveButton.disabled = disabled;
+            reload.disabled = busy;
+        }
+        function displayPhoto(photo) {
+            if (!photoReady) return;
+            // Stored images are previews only. Never mark them as a new crop.
+            cropped.value = "";
+            if (photo) preview.src = photo;
+            else preview.removeAttribute("src");
+            preview.hidden = !photo;
+            placeholder.hidden = !!photo;
         }
         function fill(person) {
             for (const [name, input] of Object.entries(fields)) input.value = person?.[name] ?? "";
@@ -370,7 +437,24 @@
                 fill(data.profile);
                 loaded = true;
                 editable = !data.profile || data.profile.status === "alive";
+                displayPhoto(null);
                 message(editable ? (data.profile ? 4 : 3) : 11);
+                if (photoReady && data.profile?.has_photo) {
+                    try {
+                        const response = await profileRequest("/api/profile/photo/get");
+                        const bytes = jpegBytes(response.photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        if (!bytes || bytes > MAX_PHOTO_BYTES) throw new Error("invalid_photo");
+                        const image = await loadJpeg(response.photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        if (image.naturalWidth !== PHOTO_SIZE || image.naturalHeight !== PHOTO_SIZE) {
+                            throw new Error("invalid_photo");
+                        }
+                        if (form.isConnected) displayPhoto(response.photo);
+                    } catch {
+                        if (form.isConnected) message(18, "error");
+                        // Do not discard the saved profile or overwrite its
+                        // existing photo just because downloading failed.
+                    }
+                }
             } catch (error) {
                 if (form.isConnected) {
                     message(errorLabel(error), "error");
@@ -386,7 +470,8 @@
         form.addEventListener("submit", async event => {
             event.preventDefault();
             event.stopImmediatePropagation();
-            if (busy || !loaded || !editable || state !== 2 || !verifiedGroup || !form.isConnected) return;
+            if (busy || !loaded || !editable || state !== 2 || !verifiedGroup ||
+                !form.isConnected || dialog?.open) return;
             const person = {};
             for (const [name, input] of Object.entries(fields)) person[name] = input.value.trim();
             if (!person.surname || !person.first_name ||
@@ -404,14 +489,42 @@
             busy = true;
             disable(true);
             reload.hidden = true;
-            message(5);
+            const pendingCrop = photoReady ? cropped.value : "";
+            message(pendingCrop ? 14 : 5);
             try {
+                let photo = null;
+                if (pendingCrop) {
+                    try {
+                        photo = await compressPhoto(pendingCrop);
+                    } catch {
+                        if (form.isConnected) message(19, "error");
+                        return;
+                    }
+                }
+                if (!form.isConnected) return;
+                message(5);
                 const data = await profileRequest("/api/profile/save", { person });
                 if (!isProfileData(data.profile)) throw new Error("invalid_response");
                 if (!form.isConnected) return;
                 fill(data.profile);
                 editable = data.profile.status === "alive";
-                message(6, "success");
+                if (!photo) {
+                    message(6, "success");
+                    return;
+                }
+                message(15);
+                try {
+                    const saved = await profileRequest("/api/profile/photo/save", { photo });
+                    if (saved.has_photo !== true) throw new Error("invalid_response");
+                    if (!form.isConnected) return;
+                    displayPhoto(photo);
+                    message(saved.cleanup_pending === true ? 20 : 16,
+                        saved.cleanup_pending === true ? "neutral" : "success");
+                } catch {
+                    // Core data was committed. Keep the crop for a retry,
+                    // report the partial result, and do not claim photo success.
+                    if (form.isConnected) message(17, "error");
+                }
             } catch (error) {
                 if (form.isConnected) {
                     const i = errorLabel(error);
