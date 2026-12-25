@@ -431,7 +431,9 @@
             disable(true);
             message(1);
             try {
-                const data = await profileRequest("/api/profile/get");
+                // Request both the verified profile and its private image together.
+                // The server verifies access once, not once per download.
+                const data = await profileRequest("/api/profile/get", { includePhoto: photoReady });
                 if (data.profile !== null && !isProfileData(data.profile)) throw new Error("invalid_response");
                 if (!form.isConnected) return;
                 fill(data.profile);
@@ -441,14 +443,19 @@
                 message(editable ? (data.profile ? 4 : 3) : 11);
                 if (photoReady && data.profile?.has_photo) {
                     try {
-                        const response = await profileRequest("/api/profile/photo/get");
-                        const bytes = jpegBytes(response.photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        // Only fall back if an older server has not implemented
+                        // the combined response. A known download failure is
+                        // reported without repeating a slow request.
+                        if (data.photo_error) throw new Error("photo_unavailable");
+                        const photo = Object.hasOwn(data, "photo") ? data.photo :
+                            (await profileRequest("/api/profile/photo/get")).photo;
+                        const bytes = jpegBytes(photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
                         if (!bytes || bytes > MAX_PHOTO_BYTES) throw new Error("invalid_photo");
-                        const image = await loadJpeg(response.photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        const image = await loadJpeg(photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
                         if (image.naturalWidth !== PHOTO_SIZE || image.naturalHeight !== PHOTO_SIZE) {
                             throw new Error("invalid_photo");
                         }
-                        if (form.isConnected) displayPhoto(response.photo);
+                        if (form.isConnected) displayPhoto(photo);
                     } catch {
                         if (form.isConnected) message(18, "error");
                         // Do not discard the saved profile or overwrite its
