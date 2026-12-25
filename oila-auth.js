@@ -686,10 +686,459 @@
         ui.sync();
     }
 
+    const relativeText = {
+        uz: {"hint": "Sinov rejimi: faqat öylab topilgan ma’lumotlar. Familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Surat, telefon va Telegram bilan boğlaş hozirça saqlanmaydi.", "loading": "Yuklanmoqda…", "group": "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "empty": "Hozirça a’zolar yöq.", "no_match": "Yuklangan yozuvlar orasida mos natija yöq.", "more": "Yana yuklaş", "retry": "Qayta yuklaş", "self_required": "Avval Men bölimida öz anketangizni töldiring.", "open_self": "Men bölimini oçiş", "no_add": "Bu anketadan qarindoş qöşib bölmaydi.", "saving": "Saqlanmoqda…", "saved": "✅ Qarindoş va qarindoşlik boğlanişi saqlandi.", "back": "Röyxatga qaytiş", "invalid": "Ism, familiya, jins, sana va qarindoşlik turini tekşiring.", "gender": "Jins tanlangan qarindoşlik turiga mos emas.", "conflict": "Yozuv özgargan. Davom etişdan oldin röyxatni tekşiring.", "unconfirmed": "Saqlangani tasdiqlanmadi. Özgartirmasdan yana Saqlaş tugmasini bosing yoki röyxatni tekşiring.", "unavailable": "Röyxatni yuklab bölmadi. Qayta urinib köring.", "test_name": "Faqat sinov ma’lumotlarini kiriting.", "changed": "Oldingi saqlaş tasdiqlanmagan. Ösha ma’lumotni qaytaring yoki avval röyxatni tekşiring."},
+        ru: {"hint": "Тестовый режим: только вымышленные данные. Фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Фото, телефон и привязку Telegram пока не сохраняем.", "loading": "Загрузка…", "group": "Откройте приложение через кнопку в группе.", "empty": "Пока нет записей.", "no_match": "Среди загруженных записей ничего не найдено.", "more": "Загрузить ещё", "retry": "Загрузить повторно", "self_required": "Сначала заполните свою анкету в разделе «Я».", "open_self": "Открыть свою анкету", "no_add": "Добавление родственников для этой анкеты недоступно.", "saving": "Сохранение…", "saved": "✅ Родственник и родственная связь сохранены.", "back": "Вернуться к списку", "invalid": "Проверьте имена, пол, даты и вид родства.", "gender": "Пол не соответствует выбранному родству.", "conflict": "Запись изменилась. Перед продолжением проверьте список.", "unconfirmed": "Сохранение не подтверждено. Повторите сохранение без изменений или проверьте список.", "unavailable": "Не удалось загрузить список. Попробуйте снова.", "test_name": "Введите только вымышленные тестовые данные.", "changed": "Предыдущее сохранение не подтверждено. Восстановите введённые данные или сначала проверьте список."},
+        tr: {"hint": "Test modu: yalnızca kurgusal bilgiler. Soyadı, ad ve varsa baba adı Sinov, Test veya Тест ile başlamalıdır. Fotoğraf, telefon ve Telegram bağlantısı henüz kaydedilmez.", "loading": "Yükleniyor…", "group": "Uygulamayı gruptaki düğmeden açın.", "empty": "Henüz kayıt yok.", "no_match": "Yüklenen kayıtlarda sonuç bulunamadı.", "more": "Daha fazla yükle", "retry": "Yeniden yükle", "self_required": "Önce Ben bölümünde kendi profilinizi doldurun.", "open_self": "Profilimi aç", "no_add": "Bu profilden akraba eklenemez.", "saving": "Kaydediliyor…", "saved": "✅ Akraba ve akrabalık bağı kaydedildi.", "back": "Listeye dön", "invalid": "Adı, soyadı, cinsiyeti, tarihleri ve akrabalığı kontrol edin.", "gender": "Cinsiyet seçilen akrabalıkla uyuşmuyor.", "conflict": "Kayıt değişti. Devam etmeden listeyi kontrol edin.", "unconfirmed": "Kaydetme doğrulanamadı. Değiştirmeden tekrar kaydedin veya listeyi kontrol edin.", "unavailable": "Liste yüklenemedi. Tekrar deneyin.", "test_name": "Yalnızca kurgusal test bilgileri girin.", "changed": "Önceki kayıt doğrulanmadı. Önceki bilgileri geri girin veya listeyi kontrol edin."},
+        en: {"hint": "Test mode: fictional data only. Surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Photos, phone numbers and Telegram linking are not saved yet.", "loading": "Loading…", "group": "Open the app using the group button.", "empty": "No records yet.", "no_match": "No matches among the loaded records.", "more": "Load more", "retry": "Reload", "self_required": "Complete your own profile in Me first.", "open_self": "Open my profile", "no_add": "Relatives cannot be added from this profile.", "saving": "Saving…", "saved": "✅ Relative and relationship saved.", "back": "Back to list", "invalid": "Check the names, gender, dates and relationship.", "gender": "Gender does not match the selected relationship.", "conflict": "The record changed. Check the list before continuing.", "unconfirmed": "Saving was not confirmed. Retry without changes or check the list.", "unavailable": "Could not load the list. Try again.", "test_name": "Enter fictional test data only.", "changed": "The previous save was not confirmed. Restore the earlier values or check the list first."},
+        kk: {"hint": "Сынақ режимі: тек ойдан шығарылған деректер. Тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Сурет, телефон және Telegram байланысы әзірге сақталмайды.", "loading": "Жүктелуде…", "group": "Қолданбаны топтағы түйме арқылы ашыңыз.", "empty": "Әзірге жазбалар жоқ.", "no_match": "Жүктелген жазбалардан сәйкестік табылмады.", "more": "Тағы жүктеу", "retry": "Қайта жүктеу", "self_required": "Алдымен «Мен» бөлімінде өз сауалнамаңызды толтырыңыз.", "open_self": "Өз сауалнамамды ашу", "no_add": "Бұл сауалнамадан туыс қосу мүмкін емес.", "saving": "Сақталуда…", "saved": "✅ Туыс пен туыстық байланыс сақталды.", "back": "Тізімге оралу", "invalid": "Аты-жөнін, жынысын, күндерін және туыстық түрін тексеріңіз.", "gender": "Жынысы таңдалған туыстыққа сәйкес емес.", "conflict": "Жазба өзгерді. Жалғастырмас бұрын тізімді тексеріңіз.", "unconfirmed": "Сақталуы расталмады. Өзгертпей қайта сақтаңыз немесе тізімді тексеріңіз.", "unavailable": "Тізім жүктелмеді. Қайталап көріңіз.", "test_name": "Тек ойдан шығарылған сынақ деректерін енгізіңіз.", "changed": "Алдыңғы сақтау расталмады. Алдыңғы деректерді қалпына келтіріңіз немесе тізімді тексеріңіз."},
+        az: {"hint": "Sınaq rejimi: yalnız uydurma məlumatlar. Soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Şəkil, telefon və Telegram əlaqələndirilməsi hələ saxlanılmır.", "loading": "Yüklənir…", "group": "Tətbiqi qrupdakı düymə ilə açın.", "empty": "Hələ qeyd yoxdur.", "no_match": "Yüklənmiş qeydlərdə uyğun nəticə tapılmadı.", "more": "Daha çox yüklə", "retry": "Yenidən yüklə", "self_required": "Əvvəl Mən bölməsində öz anketinizi doldurun.", "open_self": "Öz anketimi aç", "no_add": "Bu anketdən qohum əlavə etmək mümkün deyil.", "saving": "Saxlanılır…", "saved": "✅ Qohum və qohumluq əlaqəsi saxlanıldı.", "back": "Siyahıya qayıt", "invalid": "Adı, soyadı, cinsi, tarixləri və qohumluq növünü yoxlayın.", "gender": "Cins seçilmiş qohumluğa uyğun deyil.", "conflict": "Qeyd dəyişib. Davam etməzdən əvvəl siyahını yoxlayın.", "unconfirmed": "Saxlanılması təsdiqlənmədi. Dəyişmədən yenidən saxlayın və ya siyahını yoxlayın.", "unavailable": "Siyahı yüklənmədi. Yenidən cəhd edin.", "test_name": "Yalnız uydurma sınaq məlumatlarını daxil edin.", "changed": "Əvvəlki saxlama təsdiqlənmədi. Əvvəlki məlumatları bərpa edin və ya siyahını yoxlayın."},
+        tg: {"hint": "Реҷаи санҷишӣ: танҳо маълумоти сохта. Насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Акс, телефон ва пайваст кардани Telegram ҳоло сабт намешаванд.", "loading": "Бор мешавад…", "group": "Барномаро бо тугмаи гурӯҳ кушоед.", "empty": "Ҳоло ягон сабт нест.", "no_match": "Дар сабтҳои боршуда натиҷа ёфт нашуд.", "more": "Бештар бор кунед", "retry": "Аз нав бор кардан", "self_required": "Аввал саволномаи худро дар бахши «Ман» пур кунед.", "open_self": "Саволномаи маро кушоед", "no_add": "Аз ин саволнома хешованд илова кардан мумкин нест.", "saving": "Сабт мешавад…", "saved": "✅ Хешованд ва робитаи хешутаборӣ сабт шуданд.", "back": "Бозгашт ба рӯйхат", "invalid": "Ном, насаб, ҷинс, санаҳо ва навъи хешовандиро санҷед.", "gender": "Ҷинс ба навъи хешовандии интихобшуда мувофиқ нест.", "conflict": "Сабт тағйир ёфт. Пеш аз идома рӯйхатро санҷед.", "unconfirmed": "Сабт тасдиқ нашуд. Бе тағйир аз нав сабт кунед ё рӯйхатро санҷед.", "unavailable": "Рӯйхат бор нашуд. Аз нав кӯшиш кунед.", "test_name": "Танҳо маълумоти санҷишии сохтаро ворид кунед.", "changed": "Сабти қаблӣ тасдиқ нашуд. Маълумоти қаблиро барқарор кунед ё рӯйхатро санҷед."}
+    };
+
+    // Map the original Uzbek option values (kept by app.js before i18n)
+    // to stable server-side relationship codes, not translated text.
+    const RELATIVE_CODES = {
+        "Ota": "father", "Ona": "mother", "Aka": "older_brother", "Uka": "younger_brother",
+        "Opa": "older_sister", "Singil": "younger_sister", "Er": "husband", "Rafiqa": "wife",
+        "Öğil": "son", "Qiz": "daughter", "Bobo": "grandfather", "Buvi": "grandmother",
+        "Amaki": "paternal_uncle", "Amma": "paternal_aunt", "Toğa": "maternal_uncle",
+        "Xola": "maternal_aunt", "Jiyan": "niece_nephew", "Amakivaçça": "cousin",
+        "Opa-singilning turmuş örtoği": "sister_spouse", "Qaynota": "father_in_law",
+        "Qaynona": "mother_in_law"
+    };
+    const RELATIVE_NAMES = Object.fromEntries(Object.entries(RELATIVE_CODES).map(([k, v]) => [v, k]));
+    const FAMILY_TYPES = new Set(["father", "mother", "older_brother", "younger_brother",
+        "older_sister", "younger_sister", "husband", "wife", "son", "daughter"]);
+    const MALE_TYPES = new Set(["father", "older_brother", "younger_brother", "husband",
+        "son", "grandfather", "paternal_uncle", "maternal_uncle", "father_in_law"]);
+    const FEMALE_TYPES = new Set(["mother", "older_sister", "younger_sister", "wife",
+        "daughter", "grandmother", "paternal_aunt", "maternal_aunt", "mother_in_law"]);
+    const relativeForms = new WeakMap();
+    const relativeLists = new WeakMap();
+    // Memory only, never localStorage or Telegram CloudStorage. Retry a
+    // lost response with the same UUID and payload while this app is open.
+    const pendingRelativeWrites = new Map();
+    const UUID_RELATIVE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+    function relativeLabels() {
+        return relativeText[document.documentElement.lang] || relativeText.uz;
+    }
+
+    function relTranslate(uz) {
+        return window.OilaI18n?.translate?.(uz, document.documentElement.lang || "uz") || uz;
+    }
+
+    function relationLabel(type) {
+        return type.startsWith("custom:") ? type.slice(7) :
+            relTranslate(RELATIVE_NAMES[type] || "");
+    }
+
+    function newRelativeUuid() {
+        if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 15) | 64;
+        b[8] = (b[8] & 63) | 128;
+        const h = Array.from(b, byte => byte.toString(16).padStart(2, "0")).join("");
+        return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" +
+            h.slice(16, 20) + "-" + h.slice(20);
+    }
+
+    function navButton(text, page) {
+        const button = node("button", text, "back-button");
+        button.type = "button";
+        button.setAttribute("data-page", page);
+        button.setAttribute("data-no-translate", "");
+        return button;
+    }
+
+    function normalizedRelation(value, custom) {
+        if (value !== "custom") return Object.hasOwn(RELATIVE_NAMES, value) ? value : null;
+        const label = String(custom || "").normalize("NFC").trim();
+        if (!label || Array.from(label).length > 73 || /[\p{Cc}\p{Cf}<>]/u.test(label) ||
+            !/[\p{L}]/u.test(label)) return null;
+        return "custom:" + label;
+    }
+
+    function validRelativeDate(date) {
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith("0000")) return false;
+        const parsed = new Date(date + "T00:00:00.000Z");
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
+            date <= new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    }
+
+    function scopeMatches(type, scope) {
+        return scope === "family" ? FAMILY_TYPES.has(type) : !FAMILY_TYPES.has(type);
+    }
+
+    function relativeTestName(value, optional = false) {
+        if (optional && value === null) return true;
+        return typeof value === "string" && /^(?:sinov|test|синов|тест)/iu.test(value) &&
+            value.length <= 100 && /^[\p{L}\p{M}][\p{L}\p{M} .’‘ʻʼ'\-]*$/u.test(value);
+    }
+
+    function relativeEntryValid(row, scope) {
+        if (!row || typeof row.person_id !== "string" || !UUID_RELATIVE.test(row.person_id) ||
+            !relativeTestName(row.surname) || !relativeTestName(row.first_name) ||
+            !relativeTestName(row.patronymic, true) ||
+            !["male", "female"].includes(row.gender) || !["alive", "deceased"].includes(row.status) ||
+            !validRelativeDate(row.birth_date) ||
+            (row.death_date !== null && (!validRelativeDate(row.death_date) ||
+                row.death_date < row.birth_date || row.status === "alive")) ||
+            typeof row.relationship_type !== "string") return false;
+        const type = row.relationship_type.startsWith("custom:") ?
+            normalizedRelation("custom", row.relationship_type.slice(7)) :
+            normalizedRelation(row.relationship_type, "");
+        return type === row.relationship_type && scopeMatches(type, scope);
+    }
+
+    function initRelativeForm(form, scope) {
+        const labels = relativeLabels();
+        const fields = {
+            surname: form.querySelector("#surname"),
+            first_name: form.querySelector("#first-name"),
+            patronymic: form.querySelector("#patronymic"),
+            gender: form.querySelector("#gender"),
+            birth_date: form.querySelector('input[type="date"]'),
+            relationship_type: form.querySelector("#relationship-type"),
+            status: form.querySelector("#person-status"),
+            death_date: form.querySelector('#death-fields input[type="date"]')
+        };
+        const custom = form.querySelector("#relationship-custom");
+        const customBox = form.querySelector("#custom-relationship");
+        const deathBox = form.querySelector("#death-fields");
+        const save = form.querySelector('button[type="submit"]');
+        if (!save || !custom || !customBox || !deathBox ||
+            Object.values(fields).some(x => !x)) return null;
+
+        // The relative form sends only names, dates, gender, status and
+        // relation. Do not collect private phones or misleading photo crops.
+        const preview = form.querySelector(".photo-preview");
+        const telephone = form.querySelector('input[type="tel"]');
+        for (const element of [preview?.previousElementSibling, preview,
+            form.querySelector(".photo-buttons"), telephone?.previousElementSibling,
+            telephone, telephone?.nextElementSibling]) {
+            if (element) element.style.display = "none";
+        }
+        for (const id of ["photo-file", "photo-camera", "photo-file-button", "photo-camera-button",
+            "photo-cropped", "crop-save"]) {
+            const input = form.querySelector("#" + id);
+            if (input) input.disabled = true;
+        }
+        if (telephone) { telephone.value = ""; telephone.disabled = true; }
+
+        // Family = close relations; the other page includes extended and
+        // custom relations. Remove only options for the other list.
+        for (const option of Array.from(fields.relationship_type.options)) {
+            if (!option.value) continue;
+            if (option.value === "custom") {
+                if (scope === "family") option.remove();
+                continue;
+            }
+            const code = RELATIVE_CODES[option.value];
+            if (!code || !scopeMatches(code, scope)) option.remove();
+            else option.value = code;
+        }
+        fields.relationship_type.value = "";
+        custom.maxLength = 73;
+        for (const key of ["surname", "first_name", "patronymic"]) {
+            fields[key].maxLength = 100;
+            fields[key].autocomplete = "off";
+            fields[key].removeAttribute("placeholder");
+        }
+        const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        fields.birth_date.max = fields.death_date.max = today;
+
+        const hint = node("p", labels.hint);
+        hint.setAttribute("data-no-translate", "");
+        Object.assign(hint.style, { padding: "10px 12px", borderRadius: "9px",
+            color: "#805622", backgroundColor: "#fff0dd", fontSize: "14px" });
+        form.prepend(hint);
+        const status = node("p");
+        status.id = "oila-relative-form-status";
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        save.insertAdjacentElement("afterend", status);
+        const back = navButton(labels.back, scope === "family" ? "family" : "relatives");
+        back.hidden = true;
+        status.insertAdjacentElement("afterend", back);
+
+        let busy = false, finished = false, pendingKey = null, authWaiting = false;
+        function message(text, tone = "neutral") {
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = tone === "success" ? "#227345" : tone === "error" ? "#a23b24" : "#526e83";
+        }
+        function disable(disabled) {
+            for (const input of Object.values(fields)) input.disabled = disabled;
+            const isCustom = fields.relationship_type.value === "custom";
+            customBox.hidden = !isCustom;
+            custom.required = isCustom;
+            custom.disabled = disabled || !isCustom;
+            const deceased = fields.status.value === "deceased";
+            deathBox.hidden = !deceased;
+            fields.death_date.disabled = disabled || !deceased;
+            save.disabled = disabled;
+        }
+        function sync() {
+            const trusted = state === 2 && !!verifiedGroup;
+            disable(!trusted || busy || finished);
+            if (!trusted) {
+                authWaiting = true;
+                message(state === 1 ? labels.loading : labels.group);
+            } else if (authWaiting) {
+                authWaiting = false;
+                message("");
+            }
+        }
+        fields.relationship_type.addEventListener("change", () => {
+            const type = fields.relationship_type.value;
+            if (MALE_TYPES.has(type)) fields.gender.value = "male";
+            if (FEMALE_TYPES.has(type)) fields.gender.value = "female";
+            sync();
+        });
+        fields.status.addEventListener("change", () => {
+            if (fields.status.value !== "deceased") fields.death_date.value = "";
+            sync();
+        });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (busy || finished || !form.isConnected || state !== 2 || !verifiedGroup) return;
+            const relative = {};
+            for (const key of ["surname", "first_name", "patronymic", "gender", "birth_date", "status"]) {
+                relative[key] = fields[key].value.normalize("NFC").trim();
+            }
+            relative.patronymic = relative.patronymic || null;
+            relative.relationship_type = normalizedRelation(fields.relationship_type.value, custom.value);
+            relative.death_date = relative.status === "deceased" ? fields.death_date.value || null : null;
+            if (!relativeTestName(relative.surname) || !relativeTestName(relative.first_name) ||
+                !relativeTestName(relative.patronymic, true)) {
+                message(labels.test_name, "error"); return;
+            }
+            if (!relative.relationship_type || !scopeMatches(relative.relationship_type, scope) ||
+                !["male", "female"].includes(relative.gender) ||
+                !["alive", "deceased"].includes(relative.status) || !validRelativeDate(relative.birth_date) ||
+                (relative.death_date !== null && (!validRelativeDate(relative.death_date) ||
+                    relative.death_date < relative.birth_date))) {
+                message(labels.invalid, "error"); return;
+            }
+            if ((MALE_TYPES.has(relative.relationship_type) && relative.gender !== "male") ||
+                (FEMALE_TYPES.has(relative.relationship_type) && relative.gender !== "female")) {
+                message(labels.gender, "error"); return;
+            }
+
+            const key = JSON.stringify(relative);
+            if (pendingKey !== null && pendingKey !== key) {
+                // An earlier operation might already have committed.
+                // Do not silently create a new person with a changed UUID.
+                message(labels.changed, "error");
+                back.hidden = false;
+                return;
+            }
+            const previouslyUnconfirmed = pendingRelativeWrites.has(key);
+            if (!previouslyUnconfirmed) {
+                if (pendingRelativeWrites.size >= 16) {
+                    message(labels.unconfirmed, "error"); back.hidden = false; return;
+                }
+                try { pendingRelativeWrites.set(key, newRelativeUuid()); }
+                catch { message(labels.unconfirmed, "error"); return; }
+            }
+            const requestId = pendingRelativeWrites.get(key);
+            pendingKey = key;
+            busy = true;
+            sync();
+            message(labels.saving);
+            try {
+                const data = await profileRequest("/api/relatives/add", { requestId, relative });
+                if (data.person_id !== requestId) throw new Error("invalid_response");
+                pendingRelativeWrites.delete(key);
+                pendingKey = null;
+                finished = true;
+                if (form.isConnected) {
+                    message(labels.saved, "success");
+                    back.hidden = false;
+                }
+            } catch (error) {
+                const code = error?.message;
+                const definite = ["self_profile_required", "access_denied", "group_required", "invalid_request_id",
+                    "invalid_relative", "invalid_relationship", "invalid_name", "invalid_profile",
+                    "relationship_gender_mismatch", "test_data_only"].includes(code);
+                if (definite && !previouslyUnconfirmed) {
+                    pendingRelativeWrites.delete(key);
+                    pendingKey = null;
+                }
+                if (form.isConnected) {
+                    if (code === "relative_conflict") {
+                        message(labels.conflict, "error"); back.hidden = false;
+                        finished = true;
+                    } else if (code === "self_profile_required") {
+                        message(labels.self_required, "error"); back.hidden = false;
+                    } else if (code === "relationship_gender_mismatch") message(labels.gender, "error");
+                    else if (code === "test_data_only") message(labels.test_name, "error");
+                    else if (["access_denied", "group_required"].includes(code)) message(labels.group, "error");
+                    else if (definite) message(labels.invalid, "error");
+                    else {
+                        message(labels.unconfirmed, "error");
+                        back.hidden = false;
+                    }
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) sync();
+            }
+        }, true);
+        disable(true);
+        return { sync };
+    }
+
+    function initRelativeList(panel, add, scope) {
+        const labels = relativeLabels();
+        const search = panel.querySelector('input[type="search"]');
+        const status = panel.querySelector("p");
+        if (!search || !status) return null;
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        const list = node("div");
+        list.setAttribute("data-no-translate", "");
+        Object.assign(list.style, { display: "grid", gap: "10px", margin: "12px 0" });
+        const more = makeButton(labels.more, () => load(true), false);
+        const retry = makeButton(labels.retry, () => load(false), false);
+        const openSelf = navButton(labels.open_self, "profile");
+        for (const control of [more, retry, openSelf]) control.hidden = true;
+        for (const control of [list, more, retry, openSelf]) add.insertAdjacentElement("beforebegin", control);
+        let entries = [], cursor = null, busy = false, attempted = false;
+        let canAdd = false, selfRequired = false, failed = false;
+
+        function setText(text, error = false) {
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = error ? "#a23b24" : "";
+        }
+        function dateLabel(value) {
+            return value.split("-").reverse().join(".");
+        }
+        function draw() {
+            const needle = search.value.normalize("NFC").trim().toLocaleLowerCase();
+            list.replaceChildren();
+            const visible = entries.filter(r => {
+                const value = [r.surname, r.first_name, r.patronymic, relationLabel(r.relationship_type),
+                    r.birth_date].filter(Boolean).join(" ").normalize("NFC").toLocaleLowerCase();
+                return !needle || value.includes(needle);
+            });
+            for (const r of visible) {
+                const card = node("div");
+                Object.assign(card.style, { padding: "12px", borderRadius: "10px",
+                    background: "var(--background, #edf5fa)", border: "1px solid #dce8f0" });
+                const name = node("strong", [r.surname, r.first_name, r.patronymic].filter(Boolean).join(" "));
+                name.style.overflowWrap = "anywhere";
+                const relationship = node("p", relationLabel(r.relationship_type));
+                relationship.style.margin = "6px 0";
+                const date = node("p", relTranslate("Tuğilgan sana") + ": " + dateLabel(r.birth_date));
+                Object.assign(date.style, { margin: "6px 0 0", fontSize: "14px" });
+                card.append(name, relationship, date);
+                if (r.status === "deceased") {
+                    const death = node("p", "🕯 " + (r.death_date ?
+                        relTranslate("Vafot etgan sana") + ": " + dateLabel(r.death_date) :
+                        relTranslate("Vafot etgan")));
+                    Object.assign(death.style, { margin: "6px 0 0", fontSize: "14px" });
+                    card.append(death);
+                }
+                list.append(card);
+            }
+            setText(busy ? labels.loading : failed ? labels.unavailable : selfRequired ? labels.self_required :
+                !canAdd ? labels.no_add : entries.length === 0 ? labels.empty :
+                    visible.length === 0 ? labels.no_match : "", failed);
+            add.disabled = busy || !canAdd || failed;
+            more.hidden = cursor === null || failed;
+            more.disabled = busy;
+            retry.hidden = !failed;
+            retry.disabled = busy;
+            openSelf.hidden = !selfRequired;
+            search.disabled = busy || selfRequired || !attempted;
+        }
+        async function load(append) {
+            if (busy || !panel.isConnected || state !== 2 || !verifiedGroup) return;
+            if (append && cursor === null) return;
+            attempted = true;
+            busy = true;
+            failed = false;
+            draw();
+            try {
+                const data = await profileRequest("/api/relatives/list", {
+                    scope, cursor: append ? cursor : null
+                });
+                if (!Array.isArray(data.relatives) || data.relatives.length > 12 ||
+                    !data.relatives.every(r => relativeEntryValid(r, scope)) ||
+                    typeof data.self_required !== "boolean" || typeof data.can_add !== "boolean" ||
+                    (data.nextCursor !== null && (typeof data.nextCursor !== "string" || !UUID_RELATIVE.test(data.nextCursor))) ||
+                    (append && data.nextCursor === cursor && cursor !== null)) throw new Error("invalid_result");
+                if (!panel.isConnected || state !== 2 || !verifiedGroup) return;
+                if (!append) entries = [];
+                const seen = new Set(entries.map(r => r.person_id));
+                for (const r of data.relatives) if (!seen.has(r.person_id)) {
+                    seen.add(r.person_id); entries.push(r);
+                }
+                cursor = data.nextCursor;
+                selfRequired = data.self_required;
+                canAdd = data.can_add && !selfRequired;
+            } catch {
+                if (panel.isConnected) failed = true;
+            } finally {
+                busy = false;
+                if (panel.isConnected && state === 2 && verifiedGroup) draw();
+            }
+        }
+        search.addEventListener("input", draw);
+        add.disabled = true;
+        search.disabled = true;
+        return { sync() {
+            if (state !== 2 || !verifiedGroup) {
+                add.disabled = true;
+                search.disabled = true;
+                more.hidden = retry.hidden = openSelf.hidden = true;
+                // Clear results if the app no longer has a verified group.
+                if (entries.length || list.childNodes.length) list.replaceChildren();
+                entries = []; canAdd = false; cursor = null; selfRequired = false; attempted = false;
+                setText(state === 1 ? labels.loading : labels.group);
+                return;
+            }
+            if (!attempted && !busy) load(false);
+        } };
+    }
+
+    function renderRelatives() {
+        const content = document.getElementById("content");
+        if (!content) return;
+        const form = content.querySelector("#person-form");
+        if (form?.querySelector("#relationship-type")) {
+            const back = content.querySelector('button.back-button[data-page="family"], button.back-button[data-page="relatives"]');
+            const scope = back?.getAttribute("data-page") === "family" ? "family" : "extended";
+            let ui = relativeForms.get(form);
+            if (!ui) {
+                ui = initRelativeForm(form, scope);
+                if (ui) relativeForms.set(form, ui);
+            }
+            ui?.sync();
+            return;
+        }
+        const add = content.querySelector('button[data-page="add-family"], button[data-page="add-relative"]');
+        const panel = add?.closest(".panel");
+        if (!panel) return;
+        const scope = add.getAttribute("data-page") === "add-family" ? "family" : "extended";
+        let ui = relativeLists.get(panel);
+        if (!ui) {
+            ui = initRelativeList(panel, add, scope);
+            if (ui) relativeLists.set(panel, ui);
+        }
+        ui?.sync();
+    }
+
     function render() {
         renderHome();
         renderAdminPanel();
         renderSelfProfile();
+        renderRelatives();
     }
 
     async function verify() {
