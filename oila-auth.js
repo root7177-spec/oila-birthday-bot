@@ -240,9 +240,220 @@
         load(false);
     }
 
+    // Self-registration phase. Preserve the existing form and admin UI.
+    // Only test profile fields are sent; never send photos or telephone numbers.
+    const profileText = {
+        uz: ["Sinov rejimi: Familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Surat va telefon hozirça saqlanmaydi.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang."],
+        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Фото и телефон пока не сохраняются.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново."],
+        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Fotoğraf ve telefon henüz kaydedilmez.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin."],
+        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Photos and phone numbers are not saved yet.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it."],
+        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Фото мен телефон әзірге сақталмайды.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз."],
+        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Foto və telefon hələ saxlanılmır.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin."],
+        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Сурат ва телефон ҳоло сабт намешаванд.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед."]
+    };
+    const selfForms = new WeakMap();
+
+    async function profileRequest(path, payload = {}) {
+        const initData = window.Telegram?.WebApp?.initData;
+        if (state !== 2 || !verifiedGroup || !initData) throw new Error("group_required");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
+        try {
+            const response = await fetch(API_BASE + path, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                credentials: "omit", cache: "no-store", redirect: "error",
+                referrerPolicy: "no-referrer", signal: controller.signal,
+                body: JSON.stringify({ initData, ...payload })
+            });
+            const result = await response.json();
+            if (!response.ok || result.ok !== true) {
+                throw new Error(typeof result.error === "string" ? result.error : "unavailable");
+            }
+            return result;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    function isProfileData(person) {
+        return person && typeof person.surname === "string" &&
+            typeof person.first_name === "string" &&
+            (person.patronymic === null || typeof person.patronymic === "string") &&
+            ["male", "female"].includes(person.gender) &&
+            typeof person.birth_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(person.birth_date) &&
+            ["alive", "deceased"].includes(person.status);
+    }
+
+    function initSelfForm(form) {
+        const fields = {
+            surname: form.querySelector("#surname"),
+            first_name: form.querySelector("#first-name"),
+            patronymic: form.querySelector("#patronymic"),
+            gender: form.querySelector("#gender"),
+            birth_date: form.querySelector('input[type="date"]')
+        };
+        const saveButton = form.querySelector('button[type="submit"]');
+        if (!saveButton || Object.values(fields).some(input => !input)) return null;
+        const labels = profileText[document.documentElement.lang] || profileText.uz;
+        const hint = node("p", labels[0]);
+        hint.setAttribute("data-no-translate", "");
+        Object.assign(hint.style, {
+            margin: "0 0 14px", padding: "10px 12px", backgroundColor: "#fff0dd",
+            color: "#805622", borderRadius: "9px", fontSize: "14px", lineHeight: "1.5"
+        });
+        form.prepend(hint);
+        // Hide only these unfinished fields in the self-profile test. Do not
+        // remove DOM nodes or change the crop editor in other forms.
+        const photoPreview = form.querySelector(".photo-preview");
+        const phone = form.querySelector('input[type="tel"]');
+        const unfinished = [photoPreview?.previousElementSibling, photoPreview,
+            form.querySelector(".photo-buttons"), phone?.previousElementSibling, phone,
+            phone?.nextElementSibling];
+        for (const element of unfinished) if (element) element.style.display = "none";
+        for (const id of ["photo-file", "photo-camera", "photo-file-button", "photo-camera-button"]) {
+            const input = form.querySelector("#" + id);
+            if (input) input.disabled = true;
+        }
+        if (phone) phone.disabled = true;
+        fields.surname.placeholder = "Sinovov";
+        fields.first_name.placeholder = "Sinov";
+        fields.patronymic.placeholder = "Sinov";
+        for (const name of ["surname", "first_name", "patronymic"]) {
+            fields[name].maxLength = 100;
+            fields[name].autocomplete = "off";
+        }
+        fields.birth_date.max = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        const status = node("p");
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        Object.assign(status.style, { margin: "10px 0 0", lineHeight: "1.5", fontSize: "14px" });
+        const reload = makeButton(labels[10], () => load(), false);
+        reload.setAttribute("data-no-translate", "");
+        reload.hidden = true;
+        saveButton.insertAdjacentElement("afterend", status);
+        status.insertAdjacentElement("afterend", reload);
+
+        let attempted = false, busy = false, loaded = false, editable = false;
+        function message(i, tone = "neutral") {
+            const text = labels[i];
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = tone === "error" ? "#a23b24" : tone === "success" ? "#227345" : "#526e83";
+        }
+        function disable(disabled) {
+            for (const input of Object.values(fields)) input.disabled = disabled;
+            saveButton.disabled = disabled;
+        }
+        function fill(person) {
+            for (const [name, input] of Object.entries(fields)) input.value = person?.[name] ?? "";
+        }
+        function errorLabel(error) {
+            if (error?.message === "test_data_only") return 7;
+            if (["invalid_name", "invalid_profile"].includes(error?.message)) return 8;
+            if (error?.message === "profile_not_editable") return 11;
+            if (error?.message === "profile_conflict") return 12;
+            return 9;
+        }
+        async function load() {
+            if (busy || !form.isConnected || state !== 2 || !verifiedGroup) return;
+            attempted = true;
+            busy = true;
+            loaded = false;
+            editable = false;
+            reload.hidden = true;
+            disable(true);
+            message(1);
+            try {
+                const data = await profileRequest("/api/profile/get");
+                if (data.profile !== null && !isProfileData(data.profile)) throw new Error("invalid_response");
+                if (!form.isConnected) return;
+                fill(data.profile);
+                loaded = true;
+                editable = !data.profile || data.profile.status === "alive";
+                message(editable ? (data.profile ? 4 : 3) : 11);
+            } catch (error) {
+                if (form.isConnected) {
+                    message(errorLabel(error), "error");
+                    reload.hidden = false;
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) disable(!loaded || !editable);
+            }
+        }
+        // The original app has a photo-required form listener and a preview
+        // submit handler. Intercept only the self form at capture phase.
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (busy || !loaded || !editable || state !== 2 || !verifiedGroup || !form.isConnected) return;
+            const person = {};
+            for (const [name, input] of Object.entries(fields)) person[name] = input.value.trim();
+            if (!person.surname || !person.first_name ||
+                !["male", "female"].includes(person.gender) || !person.birth_date) {
+                message(8, "error");
+                return;
+            }
+            const testName = /^(?:sinov|test|синов|тест)/iu;
+            if (!testName.test(person.surname) || !testName.test(person.first_name) ||
+                (person.patronymic && !testName.test(person.patronymic))) {
+                message(7, "error");
+                return;
+            }
+            if (!person.patronymic) person.patronymic = null;
+            busy = true;
+            disable(true);
+            reload.hidden = true;
+            message(5);
+            try {
+                const data = await profileRequest("/api/profile/save", { person });
+                if (!isProfileData(data.profile)) throw new Error("invalid_response");
+                if (!form.isConnected) return;
+                fill(data.profile);
+                editable = data.profile.status === "alive";
+                message(6, "success");
+            } catch (error) {
+                if (form.isConnected) {
+                    const i = errorLabel(error);
+                    message(i, "error");
+                    if (i === 11 || i === 12) {
+                        editable = false;
+                        reload.hidden = false;
+                    }
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) disable(!loaded || !editable);
+            }
+        }, true);
+        disable(true);
+
+        return { sync() {
+            if (state !== 2 || !verifiedGroup) {
+                disable(true);
+                message(state === 1 ? 1 : 2);
+                return;
+            }
+            if (!attempted && !busy) load();
+        } };
+    }
+
+    function renderSelfProfile() {
+        const form = document.getElementById("person-form");
+        if (!form || form.querySelector("#relationship-type")) return;
+        let ui = selfForms.get(form);
+        if (!ui) {
+            ui = initSelfForm(form);
+            if (!ui) return;
+            selfForms.set(form, ui);
+        }
+        ui.sync();
+    }
+
     function render() {
         renderHome();
         renderAdminPanel();
+        renderSelfProfile();
     }
 
     async function verify() {
