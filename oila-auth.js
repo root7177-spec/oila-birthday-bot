@@ -1134,11 +1134,169 @@
         ui?.sync();
     }
 
+    const claimLabels = {
+        uz:"Bu menman|Faqat sinov anketalari. Familiya, ism va tuğilgan sanani anketadagidek kiriting.|Qidiriş|Mos anketa topilmadi.|Bir neçta anketa topildi. Administratorga murojaat qiling.|Sörov yuboriş|Sörov kutilyapti. Yangi anketa yaratmang.|Sörovni bekor qiliş|Anketa boğlandi. Uni Men bölimida oçing.|Sörov rad etildi.|Sörov bekor qilindi.|Sizda anketa bor. Anketalar avtomatik birlaştirilmaydi.|Tasdiqlaş|Rad etiş|Telegram akkaunti kimga tegişli ekanini alohida tekşiring. Ismning özi yetarli emas.|Davom etiş|Ortga|Tekşirib bölmadi. Holatni yangilang.|Yangilaş|Sörovlar yöq.|Anketa yoki a’zo mavjud emas.|Sizning sörovingizni boşqa administrator tekşiradi.",
+        ru:"Это я|Только тестовые анкеты. Введи фамилию, имя и дату рождения точно как в анкете.|Найти|Совпадений нет.|Найдено несколько анкет. Обратись к администратору.|Отправить запрос|Запрос на рассмотрении. Пока не создавай новую анкету.|Отменить запрос|Анкета привязана. Открой её в разделе «Я».|Запрос отклонён.|Запрос отменён.|У тебя уже есть анкета. Автоматического объединения нет.|Подтвердить|Отклонить|Проверь отдельно, кому принадлежит аккаунт Telegram. Одного совпадения имени недостаточно.|Продолжить|Назад|Не удалось подтвердить результат. Обнови статус.|Обновить|Нет запросов.|Анкета или участник недоступны.|Твой запрос должен рассмотреть другой администратор.",
+        en:"This is me|Test profiles only. Enter the exact surname, first name and date of birth.|Find|No match.|Multiple matches. Contact an administrator.|Send request|Pending review. Do not create another profile.|Cancel request|Profile linked. Open it in Me.|Request declined.|Request cancelled.|You already have a profile. Profiles cannot be merged automatically.|Approve|Decline|Verify the Telegram account holder separately. A matching name is insufficient.|Continue|Back|Result unconfirmed. Refresh the status.|Refresh|No requests.|Profile or member unavailable.|Another administrator must review your request.",
+        tr:"Bu benim|Yalnızca test profilleri. Soyadı, adı ve doğum tarihini aynen girin.|Ara|Eşleşme yok.|Birden fazla sonuç var. Yöneticiye başvurun.|İstek gönder|Beklemede. Yeni profil oluşturmayın.|İsteği iptal et|Profil bağlandı. Ben bölümünü açın.|İstek reddedildi.|İstek iptal edildi.|Profiliniz var. Otomatik birleştirme yapılmaz.|Onayla|Reddet|Telegram hesabının sahibini ayrıca doğrulayın. İsim tek başına yeterli değildir.|Devam et|Geri|Sonuç doğrulanamadı. Durumu yenileyin.|Yenile|İstek yok.|Profil veya üye bulunamadı.|İsteğinizi başka bir yönetici incelemeli.",
+        kk:"Бұл менмін|Тек сынақ сауалнамалары. Тегін, атын және туған күнін дәл енгізіңіз.|Іздеу|Табылмады.|Бірнеше нәтиже бар. Әкімшіге жүгініңіз.|Сұрау жіберу|Қаралуда. Жаңа сауалнама жасамаңыз.|Сұрауды қайтару|Сауалнама байланыстырылды. Мен бөлімін ашыңыз.|Сұрау қабылданбады.|Сұрау қайтарылды.|Сауалнамаңыз бар. Автоматты біріктіру жоқ.|Растау|Қабылдамау|Telegram аккаунтының иесін бөлек тексеріңіз. Атының сәйкес келуі жеткіліксіз.|Жалғастыру|Артқа|Нәтиже расталмады. Күйін жаңартыңыз.|Жаңарту|Сұрау жоқ.|Сауалнама немесе қатысушы қолжетімсіз.|Сұрауыңызды басқа әкімші қарауы керек.",
+        az:"Bu mənəm|Yalnız sınaq anketləri. Soyadı, adı və doğum tarixini dəqiq daxil edin.|Axtar|Tapılmadı.|Bir neçə nəticə var. İnzibatçıya müraciət edin.|Sorğu göndər|Gözləmədədir. Yeni anket yaratmayın.|Sorğunu ləğv et|Anket bağlandı. Mən bölməsini açın.|Sorğu rədd edildi.|Sorğu ləğv edildi.|Anketiniz var. Avtomatik birləşdirmə yoxdur.|Təsdiqlə|Rədd et|Telegram hesabının sahibini ayrıca yoxlayın. Təkcə ad kifayət deyil.|Davam et|Geri|Nəticə təsdiqlənmədi. Statusu yeniləyin.|Yenilə|Sorğu yoxdur.|Anket və ya üzv əlçatan deyil.|Sorğunuzu başqa inzibatçı yoxlamalıdır.",
+        tg:"Ин манам|Танҳо саволномаҳои санҷишӣ. Насаб, ном ва санаи таваллудро айнан ворид кунед.|Ҷустуҷӯ|Ёфт нашуд.|Чанд натиҷа ёфт шуд. Ба маъмур муроҷиат кунед.|Фиристодани дархост|Дар ҳоли баррасӣ. Саволномаи нав насозед.|Бекор кардани дархост|Саволнома пайваст шуд. Бахши Манро кушоед.|Дархост рад шуд.|Дархост бекор шуд.|Шумо саволнома доред. Якҷоякунии худкор нест.|Тасдиқ|Рад кардан|Соҳиби ҳисоби Telegram-ро алоҳида санҷед. Танҳо ном кофӣ нест.|Идома|Бозгашт|Натиҷа тасдиқ нашуд. Ҳолатро нав кунед.|Нав кардан|Дархост нест.|Саволнома ё узв дастрас нест.|Дархости шуморо маъмури дигар бояд баррасӣ кунад."
+    };
+    const claimScreens = new WeakMap();
+    function initClaims(mine, review) {
+        const t=(claimLabels[document.documentElement.lang] || claimLabels.uz).split("|");
+        const labels=relativeLabels();
+        const heading=mine.querySelector("h2").textContent;
+        const status=node("p"), area=node("div"), queue=node("div");
+        status.setAttribute("role","status");
+        for (const panel of [mine,review]) panel.setAttribute("data-no-translate","");
+        review.replaceChildren(node("h2",heading),queue);
+        review.hidden=true;
+        let busy=false,started=false;
+        const ready=()=>mine.isConnected && state===2 && !!verifiedGroup;
+        const api=(method,data)=>profileRequest("/api/claims/"+method,data);
+        const refresh=makeButton(t[18],()=>run(load),false);
+        mine.replaceChildren(node("h2",t[0]),refresh,status,area);
+        function button(text,action,primary=true){
+            const b=makeButton(text,()=>run(action),primary);
+            b.style.margin="6px 8px 6px 0";
+            return b;
+        }
+        async function run(task){
+            if(busy || !ready()) return;
+            busy=true;
+            mine.inert=review.inert=true;
+            status.textContent=labels.loading;
+            try {
+                const message=await task();
+                if(ready()) status.textContent=message || "";
+            } catch(e){
+                if(ready()){
+                    status.textContent=({claim_self_profile_exists:t[11],claim_ambiguous:t[4],
+                        invalid_name:labels.test_name,test_data_only:labels.test_name,invalid_date:labels.invalid,
+                        claim_target_unavailable:t[20],claim_requester_inactive:t[20],pending_claim_exists:t[6],
+                        access_denied:labels.group})[e.message] || t[17];
+                    if(task!==search){area.replaceChildren();queue.replaceChildren();review.hidden=true;}
+                }
+            } finally { busy=false; mine.inert=review.inert=false; }
+        }
+        const inputs=[];
+        function showSearch(){
+            inputs.length=0;
+            area.append(node("p",t[1]));
+            for(const [i,name] of ["Familiya","Ism","Tuğilgan sana"].entries()){
+                const label=node("label",relTranslate(name));
+                const field=node("input");
+                field.type=i===2?"date":"text";
+                field.autocomplete="off";field.required=true;
+                if(i!==2) field.maxLength=100;
+                inputs.push(field);label.append(field);area.append(label);
+            }
+            area.append(button(t[2],search));
+        }
+        async function search(){
+            const [surname,first_name,birth_date]=inputs.map(x=>x.value.trim().normalize("NFC"));
+            if(!relativeTestName(surname)||!relativeTestName(first_name))return labels.test_name;
+            if(!validRelativeDate(birth_date))return labels.invalid;
+            const {targetId}=await api("search",{surname,first_name,birth_date});
+            if(!ready() || targetId===null)return t[3];
+            if(!UUID_RELATIVE.test(targetId))throw Error();
+            area.replaceChildren(node("strong",surname+" "+first_name),node("p",birth_date),
+                button(t[5],async()=>{
+                    const result=await api("submit",{targetId});
+                    if(!["pending","approved"].includes(result.status))throw Error();
+                    return load();
+                }),button(t[16],load,false));
+        }
+        function decide(id,decision){
+            return async()=>{
+                const result=await api("decide",{requestId:id,decision});
+                if(result.requestId!==id || result.status!==decision)throw Error();
+                return load();
+            };
+        }
+        async function page(cursor=null){
+            const data=await api("review",{cursor});
+            if(!ready())return;
+            if(!Array.isArray(data.claims)||data.claims.length>8 ||
+                (data.nextCursor!==null && !UUID_RELATIVE.test(data.nextCursor)))throw Error();
+            if(!cursor)queue.replaceChildren();
+            if(!cursor && !data.claims.length)queue.append(node("p",t[19]));
+            for(const r of data.claims){
+                if(!UUID_RELATIVE.test(r.requestId)||!Number.isSafeInteger(r.requesterId))throw Error();
+                const card=node("div"),controls=node("div");
+                Object.assign(card.style,{borderTop:"1px solid #cbd9e2",padding:"12px 0",overflowWrap:"anywhere"});
+                const name=node("bdi",String(r.requesterName||"").replace(/[\p{Cc}\p{Cf}]/gu,""));
+                const account=node("p","Telegram ID "+r.requesterId);
+                const target=r.target ? [r.target.surname,r.target.first_name,r.target.birth_date].join(" ") : t[20];
+                card.append(node("strong",target),account,name,controls);
+                function choices(){
+                    controls.replaceChildren();
+                    if(r.own){controls.append(node("p",t[21]));return;}
+                    if(r.canApprove && r.target)controls.append(button(t[12],()=>{
+                        controls.replaceChildren(node("p",t[14]),button(t[15],decide(r.requestId,"approved")),
+                            button(t[16],choices,false));
+                    }));
+                    else if(r.target)controls.append(node("p",t[20]));
+                    controls.append(button(t[13],decide(r.requestId,"rejected"),false));
+                }
+                choices();queue.append(card);
+            }
+            if(data.nextCursor){
+                const more=button(labels.more,()=>{more.remove();return page(data.nextCursor);},false);
+                queue.append(more);
+            }
+        }
+        async function load(){
+            area.replaceChildren();queue.replaceChildren();review.hidden=true;
+            const data=await api("mine");
+            if(!ready())return;
+            const claim=data.claim;
+            if(claim){
+                const index={pending:6,approved:8,rejected:9,cancelled:10}[claim.status];
+                if(!index || !UUID_RELATIVE.test(claim.requestId))throw Error();
+                area.append(node("p",t[index]));
+                if(claim.status==="pending")area.append(button(t[7],decide(claim.requestId,"cancelled"),false));
+                if(claim.status==="approved")area.append(navButton(labels.open_self,"profile"));
+            }
+            if(!claim || ["rejected","cancelled"].includes(claim.status)){
+                const own=await profileRequest("/api/profile/get",{includePhone:false,includePhoto:false});
+                if(!ready())return;
+                if(own.profile===null)showSearch();
+                else area.append(node("p",t[11]));
+            }
+            if(data.canReview===true){
+                review.hidden=false;
+                try{await page();}catch{queue.replaceChildren(node("p",t[17]));}
+            }
+        }
+        return {sync(){
+            if(!ready()){
+                started=false;review.hidden=true;
+                if(area.childNodes.length)area.replaceChildren();
+                if(queue.childNodes.length)queue.replaceChildren();
+                const text=state===1?labels.loading:labels.group;
+                if(status.textContent!==text)status.textContent=text;
+            } else if(!started&&!busy){started=true;run(load);}
+        }};
+    }
+    function renderClaims(){
+        const main=document.getElementById("content");
+        if(!main?.querySelector(':scope > button.back-button[data-page="profile"]'))return;
+        const panels=main.querySelectorAll(":scope > .panel");
+        if(panels.length!==2 || !panels[0].querySelector("h2") || !panels[1].querySelector("h2"))return;
+        let ui=claimScreens.get(panels[0]);
+        if(!ui){ui=initClaims(panels[0],panels[1]);claimScreens.set(panels[0],ui);}
+        ui.sync();
+    }
+
     function render() {
         renderHome();
         renderAdminPanel();
         renderSelfProfile();
         renderRelatives();
+        renderClaims();
     }
 
     async function verify() {
