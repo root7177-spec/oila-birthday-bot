@@ -251,14 +251,24 @@
         az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Yalnız sınaq şəkli yükləyin.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin.", "Şəkil (istəyə bağlı)", "Şəkil sıxılır…", "Şəkil saxlanılır…", "✅ Anket və şəkil saxlanıldı.", "Anket saxlanıldı, lakin şəklin saxlanılması təsdiqlənmədi. Yenidən cəhd edin.", "Saxlanılmış şəkil yüklənmədi. Anketi yenidən açın.", "Şəkli hazırlamaq mümkün olmadı. Başqa şəkil seçin.", "✅ Anket və şəkil saxlanıldı. Köhnə şəklin silinməsi yoxlanılmalıdır."],
         tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
     };
+    const sharingLabels = {
+        uz:["Telefon raqamimni guruhga körsatiş","Guruh telefonlari","Raqam körinişini «Men» bölimida sozlang.","Raqamlar yöq.","Saqlaş tugmasini bosing."],
+        ru:["Показывать мой номер группе","Телефоны группы","Видимость номера можно изменить в разделе «Я».","Нет доступных номеров.","Нажмите «Сохранить»."],
+        en:["Show my number to the group","Group contacts","Change phone visibility in your profile.","No numbers available.","Tap Save."],
+        tr:["Numaramı gruba göster","Grup telefonları","Numaranızın görünürlüğünü profilinizde ayarlayın.","Numara yok.","Kaydet’e dokunun."],
+        kk:["Нөмірімді топқа көрсету","Топтың телефондары","Нөмірдің көрінуін профильде реттеңіз.","Нөмірлер жоқ.","Сақтау түймесін басыңыз."],
+        az:["Nömrəmi qrupa göstər","Qrupun telefonları","Nömrənin görünməsini profilinizdə tənzimləyin.","Nömrə yoxdur.","Yadda saxla düyməsinə basın."],
+        tg:["Рақамамро ба гурӯҳ нишон диҳед","Телефонҳои гурӯҳ","Намоиши рақамро дар профил танзим кунед.","Рақам нест.","Тугмаи сабтро пахш кунед."]
+    };
+    const shareText = () => sharingLabels[document.documentElement.lang] || sharingLabels.uz;
     const phoneText = {
-        uz: ["Telefon raqami (ixtiyoriy) 🔒", "Ilovada faqat özingiz körasiz. Sinov uçun +998000000001 kabi şartli raqam kiriting.", "Faqat +998000000001 kabi sinov raqamini kiriting yoki maydonni böş qoldiring.", "Telefon raqami yuklanmadi. Anketani qayta oçing.", "Telefon raqami saqlanmoqda…", "✅ Telefon raqami saqlandi.", "✅ Telefon raqami öçirildi.", "Telefon raqami saqlangani tasdiqlanmadi. Qayta urinib köring."],
-        ru: ["Телефон (необязательно) 🔒", "В приложении номер виден только вам. Для теста введите условный номер, например +998000000001.", "Введите только тестовый номер, например +998000000001, или оставьте поле пустым.", "Не удалось загрузить номер. Откройте анкету повторно.", "Сохранение номера…", "✅ Телефон сохранён.", "✅ Телефон удалён.", "Сохранение телефона не подтверждено. Попробуйте снова."],
-        tr: ["Telefon (isteğe bağlı) 🔒", "Numarayı uygulamada yalnızca siz görebilirsiniz. Test için +998000000001 gibi bir örnek numara girin.", "Yalnızca +998000000001 gibi bir test numarası girin veya alanı boş bırakın.", "Telefon numarası yüklenemedi. Profili yeniden açın.", "Telefon kaydediliyor…", "✅ Telefon kaydedildi.", "✅ Telefon silindi.", "Telefonun kaydedildiği doğrulanamadı. Tekrar deneyin."],
-        en: ["Phone (optional) 🔒", "Only you can see the number in the app. Enter a test value such as +998000000001.", "Use a test number such as +998000000001 or leave the field empty.", "Could not load the phone number. Reopen the profile.", "Saving phone number…", "✅ Phone saved.", "✅ Phone removed.", "Phone saving was not confirmed. Try again."],
-        kk: ["Телефон (міндетті емес) 🔒", "Қолданбада нөмірді тек өзіңіз көресіз. Сынақ үшін +998000000001 сияқты шартты нөмірді енгізіңіз.", "Тек +998000000001 сияқты сынақ нөмірін енгізіңіз немесе өрісті бос қалдырыңыз.", "Телефон нөмірі жүктелмеді. Сауалнаманы қайта ашыңыз.", "Телефон нөмірі сақталуда…", "✅ Телефон сақталды.", "✅ Телефон жойылды.", "Телефонның сақталуы расталмады. Қайталап көріңіз."],
-        az: ["Telefon (istəyə bağlı) 🔒", "Tətbiqdə nömrəni yalnız özünüz görə bilərsiniz. Sınaq üçün +998000000001 kimi şərti nömrə daxil edin.", "Yalnız +998000000001 kimi sınaq nömrəsi daxil edin və ya sahəni boş saxlayın.", "Telefon nömrəsi yüklənmədi. Anketi yenidən açın.", "Telefon nömrəsi saxlanılır…", "✅ Telefon saxlanıldı.", "✅ Telefon silindi.", "Telefonun saxlanılması təsdiqlənmədi. Yenidən cəhd edin."],
-        tg: ["Телефон (ихтиёрӣ) 🔒", "Дар барнома рақамро танҳо худатон мебинед. Барои санҷиш рақами шартӣ, масалан +998000000001, ворид кунед.", "Танҳо рақами санҷишӣ, масалан +998000000001, ворид кунед ё майдонро холӣ гузоред.", "Рақами телефон бор нашуд. Саволномаро аз нав кушоед.", "Рақами телефон сабт мешавад…", "✅ Телефон сабт шуд.", "✅ Телефон нест карда шуд.", "Сабти телефон тасдиқ нашуд. Аз нав кӯшиш кунед."]
+        uz: ["Telefon raqami (ixtiyoriy)", "Sinov uçun +998000000001 kabi şartli raqam kiriting.", "Faqat +998000000001 kabi sinov raqamini kiriting yoki maydonni böş qoldiring.", "Telefon raqami yuklanmadi. Anketani qayta oçing.", "Telefon raqami saqlanmoqda…", "✅ Telefon raqami saqlandi.", "✅ Telefon raqami öçirildi.", "Telefon raqami saqlangani tasdiqlanmadi. Qayta urinib köring."],
+        ru: ["Телефон (необязательно)", "Для теста введите условный номер, например +998000000001.", "Введите только тестовый номер, например +998000000001, или оставьте поле пустым.", "Не удалось загрузить номер. Откройте анкету повторно.", "Сохранение номера…", "✅ Телефон сохранён.", "✅ Телефон удалён.", "Сохранение телефона не подтверждено. Попробуйте снова."],
+        tr: ["Telefon (isteğe bağlı)", "Test için +998000000001 gibi bir örnek numara girin.", "Yalnızca +998000000001 gibi bir test numarası girin veya alanı boş bırakın.", "Telefon numarası yüklenemedi. Profili yeniden açın.", "Telefon kaydediliyor…", "✅ Telefon kaydedildi.", "✅ Telefon silindi.", "Telefonun kaydedildiği doğrulanamadı. Tekrar deneyin."],
+        en: ["Phone (optional)", "Enter a test value such as +998000000001.", "Use a test number such as +998000000001 or leave the field empty.", "Could not load the phone number. Reopen the profile.", "Saving phone number…", "✅ Phone saved.", "✅ Phone removed.", "Phone saving was not confirmed. Try again."],
+        kk: ["Телефон (міндетті емес)", "Сынақ үшін +998000000001 сияқты шартты нөмірді енгізіңіз.", "Тек +998000000001 сияқты сынақ нөмірін енгізіңіз немесе өрісті бос қалдырыңыз.", "Телефон нөмірі жүктелмеді. Сауалнаманы қайта ашыңыз.", "Телефон нөмірі сақталуда…", "✅ Телефон сақталды.", "✅ Телефон жойылды.", "Телефонның сақталуы расталмады. Қайталап көріңіз."],
+        az: ["Telefon (istəyə bağlı)", "Sınaq üçün +998000000001 kimi şərti nömrə daxil edin.", "Yalnız +998000000001 kimi sınaq nömrəsi daxil edin və ya sahəni boş saxlayın.", "Telefon nömrəsi yüklənmədi. Anketi yenidən açın.", "Telefon nömrəsi saxlanılır…", "✅ Telefon saxlanıldı.", "✅ Telefon silindi.", "Telefonun saxlanılması təsdiqlənmədi. Yenidən cəhd edin."],
+        tg: ["Телефон (ихтиёрӣ)", "Барои санҷиш рақами шартӣ, масалан +998000000001, ворид кунед.", "Танҳо рақами санҷишӣ, масалан +998000000001, ворид кунед ё майдонро холӣ гузоред.", "Рақами телефон бор нашуд. Саволномаро аз нав кушоед.", "Рақами телефон сабт мешавад…", "✅ Телефон сабт шуд.", "✅ Телефон нест карда шуд.", "Сабти телефон тасдиқ нашуд. Аз нав кӯшиш кунед."]
     };
 
     const TEST_PHONE = /^\+99800000000[0-9]$/;
@@ -395,7 +405,13 @@
         }
         const phone = form.querySelector('input[type="tel"]');
         const phoneLabels = phoneText[document.documentElement.lang] || phoneText.uz;
-        let phoneStatus = null;
+        let phoneStatus = null, savedVisible = true;
+        const toggle = node("input");
+        toggle.type = "checkbox";
+        toggle.id = "oila-show-phone";
+        toggle.setAttribute("role","switch");
+        toggle.disabled = true;
+        toggle.checked = true;
         if (phone) {
             const label = phone.previousElementSibling;
             const help = phone.nextElementSibling;
@@ -425,6 +441,25 @@
             Object.assign(phoneStatus.style, { margin: "6px 0", lineHeight: "1.4", fontSize: "14px" });
             phoneStatus.hidden = true;
             (help || phone).insertAdjacentElement("afterend", phoneStatus);
+            const line = node("label");
+            line.setAttribute("data-no-translate","");
+            line.htmlFor = toggle.id;
+            Object.assign(line.style,{display:"flex",alignItems:"center",justifyContent:"space-between",
+                gap:"12px",minHeight:"54px",fontSize:"17px",fontWeight:"600",cursor:"pointer"});
+            const style = node("style");
+            style.textContent = `
+                #oila-show-phone {appearance:none;-webkit-appearance:none;flex:0 0 58px;
+                  width:58px;height:34px;min-height:0;padding:3px;margin:0;box-sizing:border-box;
+                  background:#64748b;border:0;border-radius:20px;cursor:pointer}
+                #oila-show-phone::before {content:"";display:block;width:28px;height:28px;
+                  border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+                #oila-show-phone:checked {background:#168050}
+                #oila-show-phone:checked::before {transform:translateX(24px)}
+                #oila-show-phone:disabled {opacity:.5}
+                #oila-show-phone:focus-visible {outline:3px solid #195ca1;outline-offset:3px}`;
+            line.append(node("span",shareText()[0]),toggle);
+            phoneStatus.before(style,line);
+            toggle.addEventListener("change",()=>phoneMessage(8));
             phone.addEventListener("input", () => phoneMessage(null));
         }
         for (const name of ["surname", "first_name", "patronymic"]) {
@@ -449,7 +484,7 @@
         let phoneLoaded = false, savedPhone = null, phonePending = false;
         function phoneMessage(i, tone = "neutral") {
             if (!phoneStatus) return;
-            const text = i === null ? "" : phoneLabels[i];
+            const text = i === null ? "" : i === 8 ? shareText()[4] : phoneLabels[i];
             if (phoneStatus.textContent !== text) phoneStatus.textContent = text;
             phoneStatus.hidden = i === null;
             phoneStatus.style.color = tone === "error" ? "#a23b24" :
@@ -463,7 +498,7 @@
         function disable(disabled) {
             for (const input of Object.values(fields)) input.disabled = disabled;
             for (const control of photoControls) if (control) control.disabled = disabled || !photoReady;
-            if (phone) phone.disabled = disabled || !phoneLoaded;
+            if (phone) toggle.disabled = phone.disabled = disabled || !phoneLoaded;
             saveButton.disabled = disabled;
             reload.disabled = busy;
         }
@@ -513,9 +548,11 @@
                 displayPhoto(null);
                 message(editable ? (data.profile ? 4 : 3) : 11);
                 if (phone) {
-                    if (!data.phone_error && Object.hasOwn(data, "phone") && validLoadedPhone(data.phone)) {
+                    if (!data.phone_error && Object.hasOwn(data, "phone") && validLoadedPhone(data.phone) &&
+                        typeof data.show_phone_to_group === "boolean") {
                         phoneLoaded = true;
                         savedPhone = data.phone;
+                        savedVisible = toggle.checked = data.show_phone_to_group;
                         phone.value = savedPhone ?? "";
                     } else {
                         // Unknown value is not an empty phone. Keep it
@@ -586,7 +623,10 @@
                 // Omit an unchanged or unavailable number. After an
                 // unconfirmed save explicitly retry the desired value,
                 // even if the user changed it back to the previous value.
-                if (checked.value !== savedPhone || phonePending) payload.phone = checked.value;
+                if (checked.value !== savedPhone || phonePending || toggle.checked !== savedVisible) {
+                    payload.phone = checked.value;
+                    payload.show_phone_to_group = toggle.checked;
+                }
             }
             let sentPhone = false;
             busy = true;
@@ -618,11 +658,13 @@
                 editable = data.profile.status === "alive";
                 if (sentPhone) {
                     if (!data.phone_error && Object.hasOwn(data, "phone") &&
-                        validLoadedPhone(data.phone) && data.phone === payload.phone) {
+                        validLoadedPhone(data.phone) && data.phone === payload.phone &&
+                        data.show_phone_to_group === payload.show_phone_to_group) {
                         phonePending = false;
                         savedPhone = data.phone;
+                        savedVisible = toggle.checked = data.show_phone_to_group;
                         phone.value = savedPhone ?? "";
-                        phoneMessage(savedPhone === null ? 6 : 5, "success");
+                        phoneMessage(savedPhone === null ? null : 5, "success");
                     } else {
                         // Core profile was saved. Keep the user's input and
                         // the independent private-write warning for a retry.
@@ -630,6 +672,7 @@
                     }
                 }
                 if (!photo) {
+                    if (phonePending) { status.textContent = phoneLabels[7]; status.style.color="#a23b24"; return; }
                     message(6, "success");
                     return;
                 }
@@ -992,8 +1035,66 @@
         return { sync };
     }
 
+    function phoneLink(number) {
+        const link = node("a", "📞 " + number.replace(/^(....)(..)(...)(..)(..)$/, "$1 $2 $3 $4 $5"));
+        link.href = "tel:" + number;
+        link.dir = "ltr";
+        Object.assign(link.style,{display:"inline-flex",alignItems:"center",minHeight:"48px",
+            fontSize:"18px",fontWeight:"600",color:"#155d92",textDecoration:"underline"});
+        return link;
+    }
+
+    function mountContacts(panel,labels) {
+        const box = node("details","","panel");
+        box.setAttribute("data-no-translate","");
+        const title = node("summary",shareText()[1]);
+        Object.assign(title.style,{fontSize:"18px",fontWeight:"bold",cursor:"pointer",padding:"10px 0"});
+        const list = node("div"), info = node("p");
+        let cursor = null, generation = 0;
+        const next = makeButton(labels.more,()=>load(cursor),false);
+        box.append(title,list,info,next);
+        panel.after(box);
+        async function load(after) {
+            const id = ++generation;
+            next.hidden = true;
+            info.textContent = labels.loading;
+            try {
+                const data = await profileRequest("/api/relatives/contacts",{cursor:after});
+                if (id !== generation || !box.isConnected || !box.open || !verifiedGroup || state !== 2) return;
+                if (!Array.isArray(data.contacts) || data.contacts.length > 12 ||
+                    !data.contacts.every(c=>relativeTestName(c.surname) && relativeTestName(c.first_name) &&
+                        typeof c.phone === "string" && TEST_PHONE.test(c.phone)) ||
+                    (data.nextCursor !== null && !UUID_RELATIVE.test(data.nextCursor))) throw Error();
+                for (const c of data.contacts) {
+                    const item = node("div");
+                    item.style.borderTop = "1px solid #dce8f0";
+                    item.style.paddingTop = "12px";
+                    item.append(node("strong",c.surname+" "+c.first_name),node("br"),phoneLink(c.phone));
+                    list.append(item);
+                }
+                cursor = data.nextCursor;
+                next.textContent = labels.more;
+                next.hidden = cursor === null;
+                info.textContent = list.childElementCount ? "" : shareText()[3];
+            } catch {
+                if (id !== generation) return;
+                info.textContent = labels.unavailable;
+                next.textContent = labels.retry;
+                next.hidden = false;
+            }
+        }
+        box.addEventListener("toggle",()=>{
+            generation++;
+            list.replaceChildren();
+            cursor = null;
+            if (box.open) load(null);
+        });
+        return box;
+    }
+
     function initRelativeList(panel, add, scope) {
         const labels = relativeLabels();
+        const directory = scope === "family" ? mountContacts(panel,labels) : null;
         const search = panel.querySelector('input[type="search"]');
         const status = panel.querySelector("p");
         if (!search || !status) return null;
@@ -1037,6 +1138,8 @@
                 const date = node("p", relTranslate("Tuğilgan sana") + ": " + dateLabel(r.birth_date));
                 Object.assign(date.style, { margin: "6px 0 0", fontSize: "14px" });
                 card.append(name, relationship, date);
+                if (r.linked === true && r.status === "alive" && typeof r.phone === "string" &&
+                    TEST_PHONE.test(r.phone)) card.append(phoneLink(r.phone));
                 if (r.status === "deceased") {
                     const death = node("p", "🕯 " + (r.death_date ?
                         relTranslate("Vafot etgan sana") + ": " + dateLabel(r.death_date) :
@@ -1097,12 +1200,14 @@
                 add.disabled = true;
                 search.disabled = true;
                 more.hidden = retry.hidden = openSelf.hidden = true;
+                if (directory) {directory.hidden = true; directory.open = false;}
                 // Clear results if the app no longer has a verified group.
                 if (entries.length || list.childNodes.length) list.replaceChildren();
                 entries = []; canAdd = false; cursor = null; selfRequired = false; attempted = false;
                 setText(state === 1 ? labels.loading : labels.group);
                 return;
             }
+            if (directory) directory.hidden = false;
             if (!attempted && !busy) load(false);
         } };
     }
@@ -1292,6 +1397,12 @@
     }
 
     function render() {
+        for (const p of document.querySelectorAll("#content .panel p")) {
+            if (["Telefon raqamlari yaşirilgan.", "Номера телефонов скрыты.", "Telefon numaraları gizlidir.", "Phone numbers are hidden.", "Телефон нөмірлері жасырылған.", "Telefon nömrələri gizlədilib.", "Рақамҳои телефон пинҳонанд."].includes(p.textContent.trim())) {
+                p.setAttribute("data-no-translate","");
+                p.textContent = shareText()[2];
+            }
+        }
         renderHome();
         renderAdminPanel();
         renderSelfProfile();
