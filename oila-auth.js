@@ -1280,6 +1280,37 @@
         tg:["Таҳрир","Сабт шуд.","Саволномаро дубора кушоед.","Дархост дар интизор аст.","Номҳоро бо Sinov ё Test оғоз кунед. Санаҳоро санҷед."]
     };
     const cardReceived = new WeakMap();
+    // No disk storage. Scope requests to the exact list entry and verified group.
+    let kinImages=new WeakMap();
+    document.addEventListener("visibilitychange",()=>{
+        if(document.hidden)kinImages=new WeakMap();
+    });
+    function requestKinCard(entry,scope){
+        const group=verifiedGroup;
+        const cached=kinImages.get(entry);
+        if(cached?.group===group && cached?.pending)return cached.pending;
+        const item={group,photo:cached?.group===group?cached.photo:null,at:cached?.at};
+        kinImages.set(entry,item);
+        item.pending=profileRequest("/api/relatives/card",{person_id:entry.person_id}).then(data=>{
+            if(group!==verifiedGroup || state!==2 || data.person?.person_id!==entry.person_id ||
+                !relativeEntryValid(data.person,scope))throw Error("invalid_card");
+            const bytes=jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+            item.photo=bytes && bytes<=MAX_PHOTO_BYTES ? data.photo : null;
+            item.at=performance.now();
+            return data;
+        }).catch(error=>{
+            if(kinImages.get(entry)===item)kinImages.delete(entry);
+            throw error;
+        }).finally(()=>{item.pending=null;});
+        return item.pending;
+    }
+    function warmKinImages(rows,panel,scope){
+        if(document.hidden || !panel.isConnected || !verifiedGroup || state!==2 ||
+           navigator.connection?.saveData)return;
+        for(const r of rows.filter(r=>r.has_photo===true && (r.linked || r.can_edit)).slice(0,2)){
+            if(!kinImages.has(r))requestKinCard(r,scope).catch(()=>{});
+        }
+    }
     function openRelativeCard(panel,entry,scope,redraw) {
         if (!panel.isConnected || !verifiedGroup || state !== 2 || panel.querySelector("dialog[open]")) return;
         const group=verifiedGroup;
@@ -1423,6 +1454,7 @@
                     if(!active())return;
                     Object.assign(entry,data.person);
                     redraw();
+                    kinImages.delete(entry);
                     let outcome=null;
                     data.photo=oldPhoto;
                     if(photo){
@@ -1433,6 +1465,7 @@
                     if(!active())return;
                     close.textContent=words[0];
                     display(data.person,data);
+                    if(data.photo && outcome!==17)kinImages.set(entry,{group,photo:data.photo,at:performance.now()});
                     const done=node("p",outcome?photoLabels()[outcome]:"✅ "+editLabel[1]);
                     done.setAttribute("role","status");
                     body.append(done);
@@ -1453,10 +1486,12 @@
         }
         async function load(){
             const fresh=performance.now()-(cardReceived.get(entry) ?? -Infinity)<30000;
-            display(entry,fresh ? {} : null);
+            const cached=kinImages.get(entry);
+            const photo=cached?.group===group && performance.now()-cached.at<30000 ? cached.photo : null;
+            display(fresh?entry:{...entry,phone:undefined},photo?{photo}:fresh?{}:null);
             if(!fresh && entry.phone) body.append(node("p",labels.loading));
             try{
-                const data=await profileRequest("/api/relatives/card",{person_id:entry.person_id});
+                const data=await requestKinCard(entry,scope);
                 if(!active())return;
                 if(data.person?.person_id!==entry.person_id || !relativeEntryValid(data.person,scope)) throw Error();
                 const changed=entry.phone!==data.person.phone;
@@ -1583,6 +1618,7 @@
                 for (const r of data.relatives) if (!seen.has(r.person_id)) {
                     cardReceived.set(r,performance.now()); seen.add(r.person_id); entries.push(r);
                 }
+                if(!append) setTimeout(()=>warmKinImages(data.relatives,panel,scope),0);
                 cursor = data.nextCursor;
                 selfRequired = data.self_required;
                 canAdd = data.can_add && !selfRequired;
