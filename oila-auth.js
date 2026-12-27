@@ -271,32 +271,49 @@
         }
         function gallery(){
             const labels={male:"👨 Erkaklar",female:"👩 Ayollar",child:"🎈 Bolalar (18 yoşgaça)"};
-            const call=(action,params={})=>adminRequest("/api/admin/cards",{action,...params});
-            const back=button("← Tabriklar",draw);
-            const pick=node("input");pick.type="file";pick.accept="image/*";pick.hidden=true;pick.style.display="none";
-            const choose=button("＋ Surat qöşiş",()=>{pick.value="";pick.click();},true);
-            const category=node("select");
+            const api=(action,params={})=>adminRequest("/api/admin/cards",{action,...params});
+            const pick=node("input"),category=node("select"),view=node("div"),summary=node("div");
+            pick.type="file";pick.accept="image/*";pick.multiple=true;pick.hidden=true;pick.style.display="none";
             category.setAttribute("aria-label","Surat turi");
             Object.assign(category.style,{width:"100%",minWidth:"0",minHeight:"48px",borderRadius:"12px",padding:"10px",fontSize:"17px"});
-            const view=node("div");
-            Object.assign(view.style,{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:"12px"});
-            let rows=[],index=0,current=null;
-            const refresh=button("Yangilaş",()=>reload());
-            const imageFor=src=>{
-                const image=node("img");image.src=src;image.alt=labels[category.value]||"Tabrik surati";
-                Object.assign(image.style,{display:"block",width:"100%",maxHeight:"50vh",objectFit:"contain",borderRadius:"12px",background:"#eef5fa"});
-                return image;
+            let rows=[],observer,serial=0,active=0,queue=[];
+            const cache=new Map(),pending=new Map();
+            const remember=(id,photo)=>{
+                cache.set(id,photo);
+                if(cache.size>24)cache.delete(cache.keys().next().value);
             };
-            function controls(){
-                main.replaceChildren(back,node("strong","🖼 Tabrik suratlari"),category,choose,pick,view,refresh);
+            function fetchPhoto(id){
+                if(cache.has(id))return Promise.resolve(cache.get(id));
+                if(!pending.has(id))pending.set(id,api("get",{id}).then(r=>{
+                    if(!r.photo?.startsWith("data:image/jpeg;base64,"))throw Error();
+                    remember(id,r.photo);return r.photo;
+                }).finally(()=>pending.delete(id)));
+                return pending.get(id);
             }
-            async function task(fn,warning){
-                if(busy||!box.isConnected)return;
-                busy=true;main.inert=true;note("Yuklanmoqda…");
-                try{await fn();}
-                catch{if(box.isConnected){note(warning||"Surat yuklanmadi. Qayta urinib köring.",true);top();}}
-                finally{main.inert=false;busy=false;}
+            function grid(){
+                const el=node("div");
+                Object.assign(el.style,{display:"grid",gap:"7px",gridTemplateColumns:"repeat(3,minmax(0,1fr))"});
+                return el;
             }
+            function picture(src,large=false){
+                const img=node("img");img.alt=labels[category.value];img.src=src;
+                Object.assign(img.style,{display:"block",width:"100%",height:large?"auto":"100%",objectFit:large?"contain":"cover",
+                    maxHeight:large?"62vh":"none",borderRadius:"10px"});
+                return img;
+            }
+            function tile(label,click){
+                const el=button("…",click);
+                el.setAttribute("aria-label",label);
+                Object.assign(el.style,{aspectRatio:"1",minWidth:"0",padding:"0",overflow:"hidden",borderRadius:"10px"});
+                return el;
+            }
+            function reset(){
+                observer?.disconnect();queue=[];serial++;
+            }
+            const lifecycle=new MutationObserver(()=>{
+                if(!main.isConnected||(!category.isConnected&&!main.contains(pick)&&!main.querySelector("[data-selecting]"))){reset();lifecycle.disconnect();}
+            });
+            lifecycle.observe(document.getElementById("content"),{childList:true,subtree:true});
             function fill(){
                 const selected=category.value||"male";
                 category.replaceChildren();
@@ -304,63 +321,164 @@
                     category.add(new Option(label+" · "+rows.filter(r=>r.kind===key).length,key));
                 category.value=selected;
             }
-            async function show(){
-                current=null;view.replaceChildren();
+            function pump(){
+                while(active<2&&queue.length){
+                    const el=queue.shift();
+                    if(!el.isConnected||!box.open)continue;
+                    active++;
+                    fetchPhoto(el.dataset.id).then(src=>{
+                        if(el.isConnected){observer?.unobserve(el);el.replaceChildren(picture(src));}
+                    }).catch(()=>{el.textContent="↻";}).finally(()=>{active--;pump();});
+                }
+            }
+            function show(){
+                reset();view.replaceChildren();
                 const group=rows.filter(r=>r.kind===category.value);
-                if(!group.length){view.append(node("div","Bu bölimda hali surat yöq."));note("");return;}
-                index=Math.min(Math.max(index,0),group.length-1);
-                const row=group[index];
-                const nav=node("div");
-                Object.assign(nav.style,{display:"grid",gridTemplateColumns:"1fr auto 1fr",gap:"10px",alignItems:"center"});
-                const move=n=>task(async()=>{index+=n;await show();});
-                const prev=button("←",()=>move(-1)),next=button("→",()=>move(1));
-                prev.setAttribute("aria-label","Oldingi surat");next.setAttribute("aria-label","Keyingi surat");
-                prev.disabled=index===0;next.disabled=index===group.length-1;
-                nav.append(prev,node("strong",(index+1)+" / "+group.length),next);
-                view.append(nav);
-                const result=await call("get",{id:row.id});
-                if(!result.photo?.startsWith("data:image/jpeg;base64,"))throw Error();
-                current=row.id;
-                const remove=button("🗑 Suratni öçiriş",()=>task(async()=>{
-                    note("");
-                    if(current!==row.id||!await confirmChange("Bu suratni butunlay öçirasizmi?"))return;
-                    note("Öçirilmoqda…");
-                    await call("remove",{id:row.id});
-                    rows=rows.filter(r=>r.id!==row.id);fill();await show();note("Surat öçirildi.");
-                },"Natijani tekşiriş uçun röyxatni yangilang."));
-                remove.style.color="#a52824";
-                view.append(imageFor(result.photo),remove);note("");
-            }
-            function reload(){
-                return task(async()=>{
-                    const result=await call("list");
-                    if(!Array.isArray(result.items))throw Error();
-                    rows=result.items;fill();index=0;await show();
+                if(!group.length){view.append(node("div","Bu bölimda hali surat yöq."));return;}
+                const tiles=grid();view.append(tiles);
+                const seq=serial;
+                if(window.IntersectionObserver&&group.length)observer=new IntersectionObserver(entries=>{
+                    if(seq!==serial)return;
+                    for(const e of entries){
+                        if(!e.isIntersecting)queue=queue.filter(x=>x!==e.target);
+                        else if(!e.target.firstElementChild)queue.push(e.target);
+                    }
+                    pump();
+                },{rootMargin:"80px"});
+                group.forEach((r,i)=>{
+                    const el=tile("Surat "+(i+1),()=>viewer(group,i));
+                    el.dataset.id=r.id;tiles.append(el);
+                    if(cache.has(r.id))el.replaceChildren(picture(cache.get(r.id)));
+                    else if(observer)observer.observe(el);else queue.push(el);
                 });
+                pump();
             }
-            category.onchange=()=>task(async()=>{index=0;await show();});
-            pick.onchange=()=>{
-                const file=pick.files?.[0];
-                if(!file)return;
-                task(async()=>{
-                    note("Surat tayyorlanmoqda…");
-                    const {photo,info}=await compressCard(file);
-                    pick.value="";note("");
-                    const save=button("Saqlaş",()=>task(async()=>{
-                        note("Saqlanmoqda…");
-                        const kind=category.value;
-                        let result;
-                        try{result=await call("add",{kind,photo});}
-                        catch{controls();view.replaceChildren();throw Error();}
-                        rows.unshift({kind,id:result.id});index=0;fill();controls();
-                        await show();note("✅ Surat saqlandi.");top();
-                    },"Natijani tekşiriş uçun röyxatni yangilang."));
-                    main.replaceChildren(node("strong",labels[category.value]),imageFor(photo),node("div",info),save,
-                        button("Bekor qiliş",()=>{controls();note("");top();}));
-                    top();
-                },"Suratni oçib bölmadi. JPG yoki PNG tanlang.");
+            function viewer(group,i){
+                const dlg=node("dialog"),area=node("div"),nav=node("div"),count=node("strong");
+                Object.assign(dlg.style,{width:"min(95vw,520px)",boxSizing:"border-box",border:"0",borderRadius:"18px",padding:"14px",margin:"auto",maxHeight:"92vh",overflowY:"auto",background:"#fff",color:"#19364a"});
+                Object.assign(area.style,{touchAction:"pan-y pinch-zoom",minHeight:"90px",display:"grid",placeItems:"center"});
+                Object.assign(nav.style,{display:"grid",gridTemplateColumns:"1fr auto 1fr",gap:"12px",alignItems:"center",margin:"10px 0"});
+                let start,version=0,locked=false;
+                const prev=button("←",()=>openAt(i-1)),next=button("→",()=>openAt(i+1)),close=button("Yopiş",()=>dlg.close());
+                prev.setAttribute("aria-label","Oldingi surat");next.setAttribute("aria-label","Keyingi surat");
+                const del=button("🗑 Suratni öçiriş",async()=>{
+                    if(locked)return;
+                    const id=group[i].id;
+                    locked=true;dlg.inert=true;
+                    try{
+                        if(!await confirmChange("Bu suratni butunlay öçirasizmi?")||!dlg.open)return;
+                        await api("remove",{id});
+                        rows=rows.filter(r=>r.id!==id);cache.delete(id);
+                        dlg.close();fill();show();note("Surat öçirildi.");
+                    }catch{dlg.close();note("Natijani tekşiriş uçun röyxatni yangilang.",true);top();}
+                    finally{locked=false;dlg.inert=false;}
+                });
+                Object.assign(del.style,{color:"#a52824",marginBottom:"8px"});
+                async function openAt(n){
+                    if(locked||n<0||n>=group.length)return;
+                    i=n;const current=++version;
+                    count.textContent=(i+1)+" / "+group.length;
+                    prev.disabled=!i;next.disabled=i===group.length-1;del.disabled=true;area.textContent="Yuklanmoqda…";
+                    try{
+                        const src=await fetchPhoto(group[i].id);
+                        if(current!==version||!dlg.open)return;
+                        area.replaceChildren(picture(src,true));del.disabled=false;
+                    }catch{if(current===version)area.replaceChildren(button("Qayta uriniş",()=>openAt(i)));}
+                }
+                area.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null;};
+                area.ontouchend=e=>{
+                    if(!start||!e.changedTouches.length)return;
+                    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+                    start=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)openAt(i+(dx<0?1:-1));
+                };
+                dlg.onkeydown=e=>{if(e.key==="ArrowLeft")openAt(i-1);if(e.key==="ArrowRight")openAt(i+1);};
+                dlg.oncancel=e=>{if(locked)e.preventDefault();};
+                dlg.onclose=()=>dlg.remove();
+                nav.append(prev,count,next);dlg.append(area,nav,del,close);box.append(dlg);dlg.showModal();openAt(i);
+            }
+            const back=button("← Tabriklar",()=>{reset();draw();});
+            const choose=button("＋ Surat qöşiş",()=>{pick.value="";pick.click();},true);
+            const refresh=button("Yangilaş",reload);
+            function controls(){
+                fill();
+                main.replaceChildren(back,node("strong","🖼 Tabrik suratlari"),category,choose,pick,
+                    node("div","Bir neçta suratni bir vaqtda tanlaşingiz mumkin."),summary,view,refresh);
+                show();
+            }
+            async function reload(){
+                if(busy)return;
+                busy=true;main.inert=true;note("Yuklanmoqda…");
+                try{
+                    const result=await api("list");
+                    if(!Array.isArray(result.items)||!main.isConnected)return;
+                    rows=result.items;summary.replaceChildren();fill();show();note("");
+                }catch{note("Röyxat yuklanmadi. Qayta urinib köring.",true);}
+                finally{main.inert=false;busy=false;}
+            }
+            category.onchange=()=>{note("");summary.replaceChildren();show();};
+            pick.onchange=async()=>{
+                const files=Array.from(pick.files||[]);
+                if(!files.length||busy)return;
+                pick.value="";reset();view.replaceChildren();summary.replaceChildren();
+                const kind=category.value,batch=[],errors=[],tiles=grid(),progress=node("strong"),detail=node("div");
+                progress.dataset.selecting="";
+                const cancel=button("Bekor qiliş",()=>{controls();note("");top();});
+                const save=button("Saqlaş",async()=>{
+                    busy=true;main.inert=true;let done=0;
+                    try{
+                        top();
+                        for(let i=0;i<batch.length&&main.isConnected;i++){
+                            const entry=batch[i];
+                            progress.textContent="Saqlanmoqda… "+(i+1)+" / "+batch.length;
+                            try{
+                                const res=await api("add",{kind,photo:entry.photo});
+                                if(!res.id)throw Error();
+                                rows.unshift({kind,id:res.id});remember(res.id,entry.photo);done++;
+                                entry.el.style.opacity=".4";
+                            }catch{errors.push(entry.name+" — saqlanganini tekşirib bölmadi. Röyxatni yangilang.");}
+                        }
+                    }finally{
+                        busy=false;main.inert=false;
+                        if(main.isConnected){
+                            controls();note("Saqlandi: "+done+" / "+batch.length,!!errors.length);
+                            summary.replaceChildren(...errors.map(x=>node("div",x)));top();
+                        }
+                    }
+                },true);
+                function update(){
+                    save.disabled=!batch.length;
+                    save.textContent="Saqlaş ("+batch.length+")";
+                    detail.replaceChildren(...errors.map(x=>node("div",x)));
+                    if(batch.length===1)detail.prepend(node("div",batch[0].info));
+                }
+                busy=true;main.inert=true;note("");save.disabled=true;
+                main.replaceChildren(node("strong",labels[kind]),progress,save,cancel,tiles,detail);top();
+                try{
+                    for(let i=0;i<files.length&&main.isConnected;i++){
+                        progress.textContent="Tayyorlanmoqda… "+(i+1)+" / "+files.length;
+                        const file=files[i];
+                        try{
+                            const {photo,info}=await compressCard(file);
+                            const el=tile("Tanlovdan oliş: "+file.name,()=>{
+                                const pos=batch.findIndex(x=>x.el===el);
+                                if(pos>=0){batch.splice(pos,1);el.remove();update();}
+                            });
+                            el.style.position="relative";
+                            const x=node("span","×");
+                            Object.assign(x.style,{position:"absolute",top:"3px",right:"3px",background:"#182932dd",color:"white",borderRadius:"50%",width:"26px",lineHeight:"26px",fontSize:"21px"});
+                            el.replaceChildren(picture(photo),x);
+                            batch.push({photo,info,el,name:file.name});tiles.append(el);
+                        }catch{errors.push(file.name+" — oçib bölmadi. JPG yoki PNG tanlang.");}
+                    }
+                    progress.textContent="Keraksiz suratni tanlovdan oliş uçun ustiga bosing.";
+                    if(files.length===1&&batch.length===1){
+                        progress.textContent="Oldindan köriş";
+                        main.replaceChildren(node("strong",labels[kind]),progress,picture(batch[0].photo,true),detail,save,cancel);
+                    }
+                    update();
+                }finally{busy=false;main.inert=false;}
             };
-            fill();controls();top();reload();
+            controls();top();reload();
         }
         function draw(){
             note("");
