@@ -1101,7 +1101,9 @@
         tg:["Пӯшидан","Занг задан","Акс бор нашуд."],
         kk:["Жабу","Қоңырау шалу","Фото жүктелмеді."]
     };
-    function openRelativeCard(panel,entry,scope) {
+    // Only reuse the contact already rendered in this verified list, briefly.
+    const cardReceived = new WeakMap();
+    function openRelativeCard(panel,entry,scope,redraw) {
         if (!panel.isConnected || !verifiedGroup || state !== 2 || panel.querySelector("dialog[open]")) return;
         const group=verifiedGroup;
         const words=cardWords[document.documentElement.lang] || cardWords.uz;
@@ -1135,7 +1137,7 @@
             body.replaceChildren(avatar,title,kin,date);
             if(r.status==="deceased") body.append(node("p","🕯 "+(r.death_date ?
                 relTranslate("Vafot etgan sana")+" · "+r.death_date.split("-").reverse().join(".") : relTranslate("Vafot etgan"))));
-            if(!data){body.append(node("p",labels.loading));return;}
+            if (!data) return;
             if(data.photo_error || data.photo!=null) {
                 const bytes=jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
                 if(bytes && bytes<=MAX_PHOTO_BYTES) {
@@ -1149,22 +1151,48 @@
             }
             if(r.linked===true && r.status==="alive" && typeof r.phone==="string" && TEST_PHONE.test(r.phone)){
                 const call=phoneLink(r.phone);
-                call.textContent=words[1]+" · "+call.textContent;
-                Object.assign(call.style,{display:"flex",justifyContent:"center",background:"#126747",
-                    color:"white",borderRadius:"15px",fontSize:"18px",lineHeight:"1.45",
-                    padding:"12px",textDecoration:"none",minHeight:"52px",marginTop:"16px"});
+                const number=node("span",call.textContent.replace(/^📞\s*/u,""));
+                Object.assign(number.style,{whiteSpace:"nowrap",fontSize:"clamp(16px,5vw,20px)",
+                    fontVariantNumeric:"tabular-nums",direction:"ltr"});
+                const circle=node("span");
+                circle.setAttribute("aria-hidden","true");
+                Object.assign(circle.style,{display:"grid",placeItems:"center",width:"56px",height:"56px",
+                    flex:"0 0 56px",borderRadius:"50%",background:"#12834d"});
+                const ns="http://www.w3.org/2000/svg";
+                const icon=document.createElementNS(ns,"svg");
+                icon.setAttribute("viewBox","0 0 24 24");
+                icon.setAttribute("width","28");
+                icon.setAttribute("height","28");
+                const handset=document.createElementNS(ns,"path");
+                handset.setAttribute("fill","#fff");
+                handset.setAttribute("d","M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z");
+                icon.append(handset);
+                circle.append(icon);
+                call.setAttribute("aria-label",words[1]+" "+number.textContent);
+                call.replaceChildren(circle,number);
+                Object.assign(call.style,{display:"flex",flexWrap:"wrap",gap:"12px",justifyContent:"center",
+                    color:"#104e36",lineHeight:"1.35",padding:"4px 0",textDecoration:"none",marginTop:"16px"});
                 body.append(call);
             }
         }
         async function load(){
-            display(entry,null);
+            const fresh=performance.now()-(cardReceived.get(entry) ?? -Infinity)<30000;
+            display(entry,fresh ? {} : null);
+            if(!fresh && entry.phone) body.append(node("p",labels.loading));
             try{
                 const data=await profileRequest("/api/relatives/card",{person_id:entry.person_id});
                 if(!active())return;
                 if(data.person?.person_id!==entry.person_id || !relativeEntryValid(data.person,scope)) throw Error();
+                const changed=entry.phone!==data.person.phone;
+                delete entry.phone;
+                Object.assign(entry,data.person);
+                cardReceived.set(entry,performance.now());
+                if(changed) redraw?.();
                 display(data.person,data);
             } catch {
                 if(!active())return;
+                cardReceived.delete(entry);
+                if(entry.phone){delete entry.phone; redraw?.();}
                 const error=node("h2",labels.unavailable);
                 error.id="oila-card-title";
                 body.replaceChildren(error,makeButton(labels.retry,load));
@@ -1219,7 +1247,7 @@
                 relationship.style.margin = "6px 0";
                 const date = node("p", relTranslate("Tuğilgan sana") + ": " + dateLabel(r.birth_date));
                 Object.assign(date.style, { margin: "6px 0 0", fontSize: "14px" });
-                const open = makeButton("",()=>openRelativeCard(panel,r,scope),false);
+                const open = makeButton("",()=>openRelativeCard(panel,r,scope,draw),false);
                 open.className="oila-card-open";
                 open.setAttribute("aria-haspopup","dialog");
                 Object.assign(open.style,{display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",
@@ -1278,7 +1306,7 @@
                 if (!append) entries = [];
                 const seen = new Set(entries.map(r => r.person_id));
                 for (const r of data.relatives) if (!seen.has(r.person_id)) {
-                    seen.add(r.person_id); entries.push(r);
+                    cardReceived.set(r,performance.now()); seen.add(r.person_id); entries.push(r);
                 }
                 cursor = data.nextCursor;
                 selfRequired = data.self_required;
