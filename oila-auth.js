@@ -332,9 +332,69 @@
                 }
             }
             function show(){
-                reset();view.replaceChildren();
+                reset();view.replaceChildren();choose.disabled=refresh.disabled=category.disabled=false;
                 const group=rows.filter(r=>r.kind===category.value);
                 if(!group.length){view.append(node("div","Bu bölimda hali surat yöq."));return;}
+                const selected=new Set(),marks=[],bar=node("div");
+                let selecting=false;
+                Object.assign(bar.style,{display:"grid",gap:"8px",marginBottom:"12px"});
+                const enter=button("☑ Tanlaş",()=>{selecting=true;note("");sync();});
+                const cancel=button("Bekor qiliş",()=>{selected.clear();selecting=false;sync();});
+                const all=button("",()=>{
+                    if(selected.size===group.length)selected.clear();
+                    else for(const row of group)selected.add(row.id);
+                    sync();
+                });
+                const remove=button("",async()=>{
+                    const ids=group.map(r=>r.id).filter(id=>selected.has(id));
+                    if(!ids.length||seq!==serial)return;
+                    busy=true;main.inert=true;
+                    try{
+                        const prompt=labels[category.value]+"\n"+ids.length+" ta surat butunlay öçirilsinmi?\nUlarni tiklab bölmaydi.";
+                        if(!await confirmChange(prompt)||!main.isConnected||seq!==serial)return;
+                        reset();
+                        const done=new Set();
+                        let cursor=0,finished=0;
+                        const progress=()=>{remove.textContent="Öçirilmoqda… "+finished+" / "+ids.length;};
+                        progress();
+                        async function worker(){
+                            while(cursor<ids.length&&main.isConnected){
+                                const id=ids[cursor++];
+                                try{
+                                    await api("remove",{id});
+                                    done.add(id);cache.delete(id);
+                                }catch{ /* Unconfirmed removals must not be reported as successful. */ }
+                                finished++;progress();
+                            }
+                        }
+                        await Promise.all([worker(),worker()]);
+                        rows=rows.filter(r=>!done.has(r.id));
+                        if(!main.isConnected)return;
+                        fill();show();summary.replaceChildren();
+                        const partial=done.size!==ids.length;
+                        note("Öçirildi: "+done.size+" / "+ids.length+(partial?". Qolganlarini tekşiriş uçun röyxatni yangilang.":""),partial);
+                        top();
+                    }finally{busy=false;main.inert=false;}
+                });
+                function sync(){
+                    choose.disabled=refresh.disabled=category.disabled=selecting;
+                    if(!selecting)bar.replaceChildren(enter);
+                    else if(!bar.contains(all))bar.replaceChildren(all,remove,cancel);
+                    all.textContent=selected.size===group.length?"Tanlovni tozalaş":"Hammasini tanlaş";
+                    remove.disabled=!selected.size;
+                    remove.textContent="🗑 Öçiriş ("+selected.size+")";
+                    Object.assign(remove.style,{background:selected.size?"#b3252e":"#e4ecf2",color:selected.size?"white":"#415263"});
+                    for(const {el,mark} of marks){
+                        const on=selected.has(el.dataset.id);
+                        mark.style.display=selecting?"grid":"none";
+                        mark.style.background=on?"#116baf":"#25344788";
+                        mark.textContent=on?"✓":"";
+                        el.style.outline=on?"3px solid #116baf":"none";
+                        if(selecting)el.setAttribute("aria-pressed",String(on));
+                        else el.removeAttribute("aria-pressed");
+                    }
+                }
+                view.append(bar);
                 const tiles=grid();view.append(tiles);
                 const seq=serial;
                 if(window.IntersectionObserver&&group.length)observer=new IntersectionObserver(entries=>{
@@ -346,12 +406,21 @@
                     pump();
                 },{rootMargin:"80px"});
                 group.forEach((r,i)=>{
-                    const el=tile("Surat "+(i+1),()=>viewer(group,i));
-                    el.dataset.id=r.id;tiles.append(el);
+                    const el=tile("Surat "+(i+1),()=>{
+                        if(!selecting)return viewer(group,i);
+                        if(selected.has(r.id))selected.delete(r.id);else selected.add(r.id);
+                        sync();
+                    });
+                    const wrap=node("div"),mark=node("span");
+                    Object.assign(wrap.style,{position:"relative",minWidth:"0"});
+                    Object.assign(mark.style,{position:"absolute",right:"4px",top:"4px",width:"25px",height:"25px",
+                        borderRadius:"50%",placeItems:"center",pointerEvents:"none",border:"2px solid white",color:"white",fontWeight:"bold"});
+                    mark.setAttribute("aria-hidden","true");marks.push({el,mark});
+                    el.style.display="block";el.dataset.id=r.id;wrap.append(el,mark);tiles.append(wrap);
                     if(cache.has(r.id))el.replaceChildren(picture(cache.get(r.id)));
                     else if(observer)observer.observe(el);else queue.push(el);
                 });
-                pump();
+                sync();pump();
             }
             function viewer(group,i){
                 const dlg=node("dialog"),area=node("div"),nav=node("div"),count=node("strong");
