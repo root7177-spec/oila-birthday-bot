@@ -170,6 +170,111 @@
         try{return await profileRequest("/api/trash",{action,id});}
         finally{if(action==="approve"||action==="restore"){forgetKinPages();kinImages=new WeakMap();}}
     }
+    function renderBirthdayAdmin(){
+        const anchor=document.getElementById("oila-admin-panel"), old=document.getElementById("oila-birthday");
+        const placeholder=document.querySelector('#content input[type="time"][value="08:00"]')?.closest(".panel");
+        if(placeholder?.querySelector("button[disabled]")&&!placeholder.closest("#oila-birthday"))placeholder.hidden=true;
+        if(!anchor || state!==2 || !["owner","admin"].includes(verifiedGroup?.role)){old?.remove();return;}
+        if(old?.dataset.lang===anchor.dataset.lang)return;
+        old?.remove();
+        const box=node("details","","panel");
+        box.id="oila-birthday";box.dataset.lang=anchor.dataset.lang;
+        box.setAttribute("data-no-translate","");
+        const title=node("summary","🎉 Tabriklar"), status=node("div"), main=node("div");
+        Object.assign(title.style,{cursor:"pointer",fontSize:"20px",fontWeight:"600",padding:"12px 0"});
+        status.setAttribute("role","status");
+        Object.assign(status.style,{margin:"8px 0",fontWeight:"600"});
+        Object.assign(main.style,{display:"grid",gap:"14px",gridTemplateColumns:"minmax(0,1fr)",overflowWrap:"anywhere"});
+        box.append(title,status,main);
+        anchor.before(box);
+        const kinds={family:"❤️ Oilaviy",islamic:"🌙 Islomiy",senior:"🌳 Katta yoşdagilar (60+)",male:"👨 Erkaklar (18+)",female:"👩 Ayollar (18+)",child:"🎈 Bolalar (18 yoşgaça)"};
+        let busy=false,data=null;
+        function button(label,fn,primary=false){
+            const b=makeButton(label,()=>{if(!busy)fn();},primary);
+            Object.assign(b.style,{width:"100%",margin:"0",minHeight:"48px",fontSize:"16px"});
+            return b;
+        }
+        function note(text,error=false){
+            status.style.color=error?"#ad3024":"#16734b";status.textContent=text;
+        }
+        function top(){if(box.open)title.scrollIntoView({block:"nearest"});}
+        async function run(action,fields={}){
+            if(busy||!box.isConnected)return;
+            busy=true;main.inert=true;note(action==="list"?"Yuklanmoqda…":"Saqlanmoqda…");
+            try{
+                const r=await adminRequest("/api/admin/birthday",{action,...fields});
+                if(!box.isConnected)return;
+                if(!Array.isArray(r.items))throw Error();
+                data=r;draw();note(action==="list"?"":action==="archive"?"Tabrik öçirildi.":"✅ Saqlandi.");
+                if(action!=="list")top();
+            }catch{
+                note("Amal bajarilganini tekşirib bölmadi. Röyxatni yangilang.",true);
+                if(!data)main.replaceChildren(button("Yangilaş",()=>run("list")));
+                top();
+            }finally{busy=false;main.inert=false;}
+        }
+        function edit(item){
+            note("");
+            const select=node("select"),text=node("textarea"),count=node("div"),preview=node("div");
+            for(const [key,label] of Object.entries(kinds))select.add(new Option(label,key));
+            select.value=item?.kind||"family";
+            select.setAttribute("aria-label","Tabrik turi");
+            text.value=item?.text||"";text.rows=8;text.setAttribute("aria-label","Tabrik matni");
+            text.placeholder="Aziz {ism}, tuğilgan kuningiz muborak!";
+            for(const el of [select,text])Object.assign(el.style,{width:"100%",minWidth:"0",boxSizing:"border-box",fontSize:"16px",padding:"12px",lineHeight:"1.5",border:"1px solid #afc5d5",borderRadius:"10px"});
+            Object.assign(preview.style,{whiteSpace:"pre-wrap",lineHeight:"1.5",padding:"14px",background:"#e7f7ee",borderRadius:"12px",color:"#193d32"});
+            const save=button("Saqlaş",()=>run(item?"edit":"add",{...(item?{id:item.id}:{}),kind:select.value,text:text.value.trim()}),true);
+            function update(){
+                const value=text.value.trim(),n=[...value].length;
+                count.textContent=n+" / 700";count.style.color=n>700?"#ad3024":"inherit";
+                save.disabled=!n||n>700;
+                preview.textContent=value.replaceAll("{ism}",select.value==="male"?"Azizbek":"Dilnoza")||"…";
+            }
+            text.oninput=select.onchange=update;
+            function cancel(){if(text.value!==(item?.text||"")||select.value!==(item?.kind||"family")){
+                confirmChange("Özgartirişlar saqlanmaydi. Bekor qilinsinmi?").then(ok=>{if(ok&&!busy)draw();});
+            }else draw();}
+            main.replaceChildren(node("strong",item?"Tabrikni tahrirlaş":"Yangi tabrik"),select,
+                node("div","{ism} örniga tuğilgan kun egasining ismi yoziladi."),text,count,
+                save,button("Bekor qiliş",cancel),node("strong","👁 Oldindan köriş · namuna"),preview);
+            update();top();
+        }
+        function draw(){
+            note("");
+            const time=node("input");time.type="time";time.value=data.time;time.setAttribute("aria-label","Tabrik vaqti");
+            Object.assign(time.style,{width:"100%",minWidth:"0",boxSizing:"border-box",fontSize:"18px",minHeight:"48px"});
+            const saveTime=button("Vaqtni saqlaş",()=>run("settings",{time:time.value,enabled:data.enabled}));
+            saveTime.disabled=true;time.oninput=()=>{saveTime.disabled=!time.value||time.value===data.time;};
+            main.replaceChildren(node("strong","🎂 Tuğilgan kun · Toşkent vaqti"),time,saveTime,
+                node("div","Avtomatik yuboriş hali ulanmagan. Bu yerda tabriklarni tayyorlaşingiz mumkin."),
+                button("＋ Tabrik qöşiş",()=>edit(null),true),button("Yangilaş",()=>run("list")));
+            if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
+            for(const [key,label] of Object.entries(kinds)){
+                const rows=data.items.filter(item=>item.kind===key);
+                if(!rows.length)continue;
+                const group=node("details"),head=node("summary",label+" · "+rows.length);
+                Object.assign(head.style,{fontWeight:"600",cursor:"pointer",padding:"14px 0",fontSize:"17px"});
+                group.style.borderTop="1px solid #bfd3df";group.append(head);
+                for(const row of rows){
+                    const card=node("div"),body=node("div",row.text);
+                    Object.assign(card.style,{display:"grid",gap:"10px",padding:"12px 0",borderTop:"1px solid #dce7ed"});
+                    Object.assign(body.style,{whiteSpace:"pre-wrap",lineHeight:"1.5"});
+                    const del=button("Öçiriş",async()=>{
+                        if(await confirmChange("Bu tabrik öçirilsinmi?"))await run("archive",{id:row.id});
+                    });
+                    del.style.color="#aa2b24";
+                    card.append(node("strong",row.enabled?"✅ Faol":"⏸ Faol emas"),body,
+                        button("Tahrirlaş",()=>edit(row),true),
+                        button(row.enabled?"Faolsizlantiriş":"Faollaştiriş",()=>run("toggle",{id:row.id,enabled:!row.enabled})),del);
+                    group.append(card);
+                }
+                main.append(group);
+            }
+            top();
+        }
+        box.addEventListener("toggle",()=>{if(box.open&&!busy&&!data)run("list");});
+    }
+
     function renderTrash(){
         const admin=document.getElementById("oila-admin-panel");
         const old=document.getElementById("oila-trash");
@@ -2092,6 +2197,7 @@
         renderHome();
         renderAdminPanel();
         renderTrash();
+        renderBirthdayAdmin();
         renderSelfProfile();
         renderRelatives();
         renderClaims();
