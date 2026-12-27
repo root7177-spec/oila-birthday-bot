@@ -336,10 +336,9 @@
                 const group=rows.filter(r=>r.kind===category.value);
                 if(!group.length){view.append(node("div","Bu bölimda hali surat yöq."));return;}
                 const selected=new Set(),marks=[],bar=node("div");
-                let selecting=false;
+
                 Object.assign(bar.style,{display:"grid",gap:"8px",marginBottom:"12px"});
-                const enter=button("☑ Tanlaş",()=>{selecting=true;note("");sync();});
-                const cancel=button("Bekor qiliş",()=>{selected.clear();selecting=false;sync();});
+                const cancel=button("Bekor qiliş",()=>{selected.clear();sync();});
                 const all=button("",()=>{
                     if(selected.size===group.length)selected.clear();
                     else for(const row of group)selected.add(row.id);
@@ -377,18 +376,18 @@
                     }finally{busy=false;main.inert=false;}
                 });
                 function sync(){
+                    const selecting=selected.size>0;
                     choose.disabled=refresh.disabled=category.disabled=selecting;
-                    if(!selecting)bar.replaceChildren(enter);
-                    else if(!bar.contains(all))bar.replaceChildren(all,remove,cancel);
+                    if(!bar.contains(all))bar.append(all,remove,cancel);
+                    cancel.hidden=remove.hidden=!selecting;
                     all.textContent=selected.size===group.length?"Tanlovni tozalaş":"Hammasini tanlaş";
                     remove.disabled=!selected.size;
                     remove.textContent="🗑 Öçiriş ("+selected.size+")";
                     Object.assign(remove.style,{background:selected.size?"#b3252e":"#e4ecf2",color:selected.size?"white":"#415263"});
                     for(const {el,mark} of marks){
                         const on=selected.has(el.dataset.id);
-                        mark.style.display=selecting?"grid":"none";
-                        mark.style.background=on?"#116baf":"#25344788";
-                        mark.textContent=on?"✓":"";
+                        mark.checked=on;
+
                         el.style.outline=on?"3px solid #116baf":"none";
                         if(selecting)el.setAttribute("aria-pressed",String(on));
                         else el.removeAttribute("aria-pressed");
@@ -406,17 +405,23 @@
                     pump();
                 },{rootMargin:"80px"});
                 group.forEach((r,i)=>{
-                    const el=tile("Surat "+(i+1),()=>{
-                        if(!selecting)return viewer(group,i);
+                    function toggle(){
+                        if(busy)return;
+                        note("");
                         if(selected.has(r.id))selected.delete(r.id);else selected.add(r.id);
                         sync();
-                    });
-                    const wrap=node("div"),mark=node("span");
+                    }
+                    const el=tile("Surat "+(i+1),()=>selected.size?toggle():viewer(group,i));
+                    const wrap=node("div"),mark=node("input"),hit=node("label");
+                    mark.type="checkbox";mark.setAttribute("aria-label","Surat "+(i+1)+" ni tanlaş");
+                    mark.onchange=toggle;
                     Object.assign(wrap.style,{position:"relative",minWidth:"0"});
-                    Object.assign(mark.style,{position:"absolute",right:"4px",top:"4px",width:"25px",height:"25px",
-                        borderRadius:"50%",placeItems:"center",pointerEvents:"none",border:"2px solid white",color:"white",fontWeight:"bold"});
-                    mark.setAttribute("aria-hidden","true");marks.push({el,mark});
-                    el.style.display="block";el.dataset.id=r.id;wrap.append(el,mark);tiles.append(wrap);
+                    Object.assign(hit.style,{display:"grid",placeItems:"center",width:"44px",height:"44px",margin:"0",
+                        position:"absolute",top:"0",right:"0",cursor:"pointer",padding:"0",zIndex:"1"});
+                    Object.assign(mark.style,{width:"26px",height:"26px",minHeight:"0",margin:"0",padding:"0",
+                        cursor:"pointer",accentColor:"#0966aa",appearance:"auto",boxShadow:"0 1px 5px #0006"});
+                    hit.append(mark);marks.push({el,mark});
+                    el.style.display="block";el.dataset.id=r.id;wrap.append(el,hit);tiles.append(wrap);
                     if(cache.has(r.id))el.replaceChildren(picture(cache.get(r.id)));
                     else if(observer)observer.observe(el);else queue.push(el);
                 });
@@ -471,7 +476,7 @@
             function controls(){
                 fill();
                 main.replaceChildren(back,node("strong","🖼 Tabrik suratlari"),category,choose,pick,
-                    node("div","Bir neçta suratni bir vaqtda tanlaşingiz mumkin."),summary,view,refresh);
+                    node("div","Suratni tanlaş uçun burçagidagi katakçani bosing."),summary,view,refresh);
                 show();
             }
             async function reload(){
