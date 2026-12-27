@@ -1382,21 +1382,32 @@
                     color:"#104e36",lineHeight:"1.35",padding:"4px 0",textDecoration:"none",marginTop:"16px"});
                 body.append(call);
             }
-            if(data.person && r.can_edit===true && r.linked===false){
+            if(r.can_edit===true && r.linked===false){
                 const edit=makeButton(editLabel[0],()=>editForm(r,data.photo));
                 Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
                 body.append(edit);
             }
         }
         const editLabel=editWords[document.documentElement.lang] || editWords.uz;
-        let saving=false;
+        let saving=false, editing=false, updatePreview=null;
         dialog.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
         function editForm(r,oldPhoto){
+            editing=true;
+            r={...r};
             const form=node("form"), fields={}, before={};
             form.style.textAlign="left";
             const title=node("h2",editLabel[0]+" · "+relationLabel(r.relationship_type));
             title.id="oila-card-title";
             const crop=setupKinEditor(form,oldPhoto);
+            updatePreview=photo=>{
+                const bytes=jpegBytes(photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+                if(!bytes || bytes>MAX_PHOTO_BYTES || crop.value || saving || !form.isConnected)return;
+                oldPhoto=photo;
+                const preview=form.querySelector("#photo-preview");
+                preview.src=photo;
+                preview.hidden=false;
+                form.querySelector("#photo-placeholder").hidden=true;
+            };
             const keys={surname:"Familiya",first_name:"Ism",patronymic:"Otasining ismi",birth_date:"Tuğilgan sana"};
             if(r.status==="deceased") keys.death_date="Vafot etgan sana";
             for(const [key,text] of Object.entries(keys)){
@@ -1455,11 +1466,12 @@
                     Object.assign(entry,data.person);
                     redraw();
                     kinImages.delete(entry);
+                    cardReceived.set(entry,performance.now());
                     let outcome=null;
                     data.photo=oldPhoto;
                     if(photo){
                         msg.textContent=photoLabels()[15];
-                        try{outcome=await sendKinPhoto(r.person_id,photo);data.photo=photo;}
+                        try{outcome=await sendKinPhoto(r.person_id,photo);data.photo=photo;entry.has_photo=true;}
                         catch{outcome=17;}
                     }
                     if(!active())return;
@@ -1488,11 +1500,17 @@
             const fresh=performance.now()-(cardReceived.get(entry) ?? -Infinity)<30000;
             const cached=kinImages.get(entry);
             const photo=cached?.group===group && performance.now()-cached.at<30000 ? cached.photo : null;
-            display(fresh?entry:{...entry,phone:undefined},photo?{photo}:fresh?{}:null);
+            // The verified list already supplies can_edit. Saving still requires fresh server checks.
+            display(fresh?entry:{...entry,phone:undefined,can_edit:false},fresh||photo?{photo}:null);
+            if(fresh && (photo || entry.has_photo===false) && !cached?.pending)return;
             if(!fresh && entry.phone) body.append(node("p",labels.loading));
             try{
                 const data=await requestKinCard(entry,scope);
                 if(!active())return;
+                if(editing){
+                    if(data.person?.can_edit===true && data.person.linked===false)updatePreview?.(data.photo);
+                    return;
+                }
                 if(data.person?.person_id!==entry.person_id || !relativeEntryValid(data.person,scope)) throw Error();
                 const changed=entry.phone!==data.person.phone;
                 delete entry.phone;
@@ -1501,7 +1519,7 @@
                 if(changed) redraw?.();
                 display(data.person,data);
             } catch {
-                if(!active())return;
+                if(!active() || editing)return;
                 cardReceived.delete(entry);
                 if(entry.phone){delete entry.phone; redraw?.();}
                 const error=node("h2",labels.unavailable);
@@ -1509,8 +1527,8 @@
                 body.replaceChildren(error,makeButton(labels.retry,load));
             }
         }
-        dialog.showModal();
         load();
+        dialog.showModal();
     }
 
     function initRelativeList(panel, add, scope) {
