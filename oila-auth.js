@@ -252,13 +252,13 @@
         tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
     };
     const sharingLabels = {
-        uz:["Telefon raqamimni guruhga körsatiş","Guruh telefonlari","Raqam körinişini «Men» bölimida sozlang.","Raqamlar yöq.","Saqlaş tugmasini bosing."],
-        ru:["Показывать мой номер группе","Телефоны группы","Видимость номера можно изменить в разделе «Я».","Нет доступных номеров.","Нажмите «Сохранить»."],
-        en:["Show my number to the group","Group contacts","Change phone visibility in your profile.","No numbers available.","Tap Save."],
-        tr:["Numaramı gruba göster","Grup telefonları","Numaranızın görünürlüğünü profilinizde ayarlayın.","Numara yok.","Kaydet’e dokunun."],
-        kk:["Нөмірімді топқа көрсету","Топтың телефондары","Нөмірдің көрінуін профильде реттеңіз.","Нөмірлер жоқ.","Сақтау түймесін басыңыз."],
-        az:["Nömrəmi qrupa göstər","Qrupun telefonları","Nömrənin görünməsini profilinizdə tənzimləyin.","Nömrə yoxdur.","Yadda saxla düyməsinə basın."],
-        tg:["Рақамамро ба гурӯҳ нишон диҳед","Телефонҳои гурӯҳ","Намоиши рақамро дар профил танзим кунед.","Рақам нест.","Тугмаи сабтро пахш кунед."]
+        uz:["Telefon raqamimni guruhga körsatiş","Raqam körinişini «Men» bölimida sozlang.","Saqlaş tugmasini bosing."],
+        ru:["Показывать мой номер группе","Видимость номера можно изменить в разделе «Я».","Нажмите «Сохранить»."],
+        en:["Show my number to the group","Change phone visibility in your profile.","Tap Save."],
+        tr:["Numaramı gruba göster","Numaranızın görünürlüğünü profilinizde ayarlayın.","Kaydet’e dokunun."],
+        kk:["Нөмірімді топқа көрсету","Нөмірдің көрінуін профильде реттеңіз.","Сақтау түймесін басыңыз."],
+        az:["Nömrəmi qrupa göstər","Nömrənin görünməsini profilinizdə tənzimləyin.","Yadda saxla düyməsinə basın."],
+        tg:["Рақамамро ба гурӯҳ нишон диҳед","Намоиши рақамро дар профил танзим кунед.","Тугмаи сабтро пахш кунед."]
     };
     const shareText = () => sharingLabels[document.documentElement.lang] || sharingLabels.uz;
     const phoneText = {
@@ -484,7 +484,7 @@
         let phoneLoaded = false, savedPhone = null, phonePending = false;
         function phoneMessage(i, tone = "neutral") {
             if (!phoneStatus) return;
-            const text = i === null ? "" : i === 8 ? shareText()[4] : phoneLabels[i];
+            const text = i === null ? "" : i === 8 ? shareText()[2] : phoneLabels[i];
             if (phoneStatus.textContent !== text) phoneStatus.textContent = text;
             phoneStatus.hidden = i === null;
             phoneStatus.style.color = tone === "error" ? "#a23b24" :
@@ -1044,54 +1044,6 @@
         return link;
     }
 
-    function mountContacts(panel,labels) {
-        const box = node("details","","panel");
-        box.setAttribute("data-no-translate","");
-        const title = node("summary",shareText()[1]);
-        Object.assign(title.style,{fontSize:"18px",fontWeight:"bold",cursor:"pointer",padding:"10px 0"});
-        const list = node("div"), info = node("p");
-        let cursor = null, generation = 0;
-        const next = makeButton(labels.more,()=>load(cursor),false);
-        box.append(title,list,info,next);
-        panel.after(box);
-        async function load(after) {
-            const id = ++generation;
-            next.hidden = true;
-            info.textContent = labels.loading;
-            try {
-                const data = await profileRequest("/api/relatives/contacts",{cursor:after});
-                if (id !== generation || !box.isConnected || !box.open || !verifiedGroup || state !== 2) return;
-                if (!Array.isArray(data.contacts) || data.contacts.length > 12 ||
-                    !data.contacts.every(c=>relativeTestName(c.surname) && relativeTestName(c.first_name) &&
-                        typeof c.phone === "string" && TEST_PHONE.test(c.phone)) ||
-                    (data.nextCursor !== null && !UUID_RELATIVE.test(data.nextCursor))) throw Error();
-                for (const c of data.contacts) {
-                    const item = node("div");
-                    item.style.borderTop = "1px solid #dce8f0";
-                    item.style.paddingTop = "12px";
-                    item.append(node("strong",c.surname+" "+c.first_name),node("br"),phoneLink(c.phone));
-                    list.append(item);
-                }
-                cursor = data.nextCursor;
-                next.textContent = labels.more;
-                next.hidden = cursor === null;
-                info.textContent = list.childElementCount ? "" : shareText()[3];
-            } catch {
-                if (id !== generation) return;
-                info.textContent = labels.unavailable;
-                next.textContent = labels.retry;
-                next.hidden = false;
-            }
-        }
-        box.addEventListener("toggle",()=>{
-            generation++;
-            list.replaceChildren();
-            cursor = null;
-            if (box.open) load(null);
-        });
-        return box;
-    }
-
     const cardWords = {
         uz:["Yopiş","Qönğiroq qiliş","Surat yuklanmadi."],
         ru:["Закрыть","Позвонить","Фото не загрузилось."],
@@ -1295,7 +1247,6 @@
 
     function initRelativeList(panel, add, scope) {
         const labels = relativeLabels();
-        const directory = scope === "family" ? mountContacts(panel,labels) : null;
         const search = panel.querySelector('input[type="search"]');
         const status = panel.querySelector("p");
         if (!search || !status) return null;
@@ -1418,14 +1369,12 @@
                 search.disabled = true;
                 more.hidden = retry.hidden = openSelf.hidden = true;
                 panel.querySelector("dialog[open]")?.close();
-                if (directory) {directory.hidden = true; directory.open = false;}
                 // Clear results if the app no longer has a verified group.
                 if (entries.length || list.childNodes.length) list.replaceChildren();
                 entries = []; canAdd = false; cursor = null; selfRequired = false; attempted = false;
                 setText(state === 1 ? labels.loading : labels.group);
                 return;
             }
-            if (directory) directory.hidden = false;
             if (!attempted && !busy) load(false);
         } };
     }
@@ -1618,7 +1567,7 @@
         for (const p of document.querySelectorAll("#content .panel p")) {
             if (["Telefon raqamlari yaşirilgan.", "Номера телефонов скрыты.", "Telefon numaraları gizlidir.", "Phone numbers are hidden.", "Телефон нөмірлері жасырылған.", "Telefon nömrələri gizlədilib.", "Рақамҳои телефон пинҳонанд."].includes(p.textContent.trim())) {
                 p.setAttribute("data-no-translate","");
-                p.textContent = shareText()[2];
+                p.textContent = shareText()[1];
             }
         }
         renderHome();
