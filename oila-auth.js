@@ -239,6 +239,129 @@
                 save,button("Bekor qiliş",cancel),node("strong","👁 Oldindan köriş · namuna"),preview);
             update();top();
         }
+        async function compressCard(file){
+            const src=URL.createObjectURL(file),image=new Image(),canvas=document.createElement("canvas");
+            try{
+                image.src=src;
+                await image.decode();
+                const w=image.naturalWidth,h=image.naturalHeight;
+                if(!w||!h)throw Error();
+                for(const limit of [1280,1080,900,720,540]){
+                    const scale=Math.min(1,limit/Math.max(w,h));
+                    canvas.width=Math.max(1,Math.round(w*scale));
+                    canvas.height=Math.max(1,Math.round(h*scale));
+                    const ctx=canvas.getContext("2d");
+                    ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
+                    ctx.imageSmoothingQuality="high";
+                    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+                    for(const quality of [.88,.76,.64]){
+                        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
+                        if(!blob||blob.type!=="image/jpeg")throw Error();
+                        if(blob.size>307200)continue;
+                        const photo=await new Promise((resolve,reject)=>{
+                            const reader=new FileReader();
+                            reader.onload=()=>resolve(reader.result);reader.onerror=reject;
+                            reader.readAsDataURL(blob);
+                        });
+                        return {photo,info:canvas.width+" × "+canvas.height+" · "+Math.ceil(blob.size/1024)+" KB"};
+                    }
+                }
+                throw Error();
+            }finally{URL.revokeObjectURL(src);canvas.width=canvas.height=0;}
+        }
+        function gallery(){
+            const labels={male:"👨 Erkaklar",female:"👩 Ayollar",child:"🎈 Bolalar (18 yoşgaça)"};
+            const call=(action,params={})=>adminRequest("/api/admin/cards",{action,...params});
+            const back=button("← Tabriklar",draw);
+            const pick=node("input");pick.type="file";pick.accept="image/*";pick.hidden=true;pick.style.display="none";
+            const choose=button("＋ Surat qöşiş",()=>{pick.value="";pick.click();},true);
+            const category=node("select");
+            category.setAttribute("aria-label","Surat turi");
+            Object.assign(category.style,{width:"100%",minWidth:"0",minHeight:"48px",borderRadius:"12px",padding:"10px",fontSize:"17px"});
+            const view=node("div");
+            Object.assign(view.style,{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:"12px"});
+            let rows=[],index=0,current=null;
+            const refresh=button("Yangilaş",()=>reload());
+            const imageFor=src=>{
+                const image=node("img");image.src=src;image.alt=labels[category.value]||"Tabrik surati";
+                Object.assign(image.style,{display:"block",width:"100%",maxHeight:"50vh",objectFit:"contain",borderRadius:"12px",background:"#eef5fa"});
+                return image;
+            };
+            function controls(){
+                main.replaceChildren(back,node("strong","🖼 Tabrik suratlari"),category,choose,pick,view,refresh);
+            }
+            async function task(fn,warning){
+                if(busy||!box.isConnected)return;
+                busy=true;main.inert=true;note("Yuklanmoqda…");
+                try{await fn();}
+                catch{if(box.isConnected){note(warning||"Surat yuklanmadi. Qayta urinib köring.",true);top();}}
+                finally{main.inert=false;busy=false;}
+            }
+            function fill(){
+                const selected=category.value||"male";
+                category.replaceChildren();
+                for(const [key,label] of Object.entries(labels))
+                    category.add(new Option(label+" · "+rows.filter(r=>r.kind===key).length,key));
+                category.value=selected;
+            }
+            async function show(){
+                current=null;view.replaceChildren();
+                const group=rows.filter(r=>r.kind===category.value);
+                if(!group.length){view.append(node("div","Bu bölimda hali surat yöq."));note("");return;}
+                index=Math.min(Math.max(index,0),group.length-1);
+                const row=group[index];
+                const nav=node("div");
+                Object.assign(nav.style,{display:"grid",gridTemplateColumns:"1fr auto 1fr",gap:"10px",alignItems:"center"});
+                const move=n=>task(async()=>{index+=n;await show();});
+                const prev=button("←",()=>move(-1)),next=button("→",()=>move(1));
+                prev.setAttribute("aria-label","Oldingi surat");next.setAttribute("aria-label","Keyingi surat");
+                prev.disabled=index===0;next.disabled=index===group.length-1;
+                nav.append(prev,node("strong",(index+1)+" / "+group.length),next);
+                view.append(nav);
+                const result=await call("get",{id:row.id});
+                if(!result.photo?.startsWith("data:image/jpeg;base64,"))throw Error();
+                current=row.id;
+                const remove=button("🗑 Suratni öçiriş",()=>task(async()=>{
+                    note("");
+                    if(current!==row.id||!await confirmChange("Bu suratni butunlay öçirasizmi?"))return;
+                    note("Öçirilmoqda…");
+                    await call("remove",{id:row.id});
+                    rows=rows.filter(r=>r.id!==row.id);fill();await show();note("Surat öçirildi.");
+                },"Natijani tekşiriş uçun röyxatni yangilang."));
+                remove.style.color="#a52824";
+                view.append(imageFor(result.photo),remove);note("");
+            }
+            function reload(){
+                return task(async()=>{
+                    const result=await call("list");
+                    if(!Array.isArray(result.items))throw Error();
+                    rows=result.items;fill();index=0;await show();
+                });
+            }
+            category.onchange=()=>task(async()=>{index=0;await show();});
+            pick.onchange=()=>{
+                const file=pick.files?.[0];
+                if(!file)return;
+                task(async()=>{
+                    note("Surat tayyorlanmoqda…");
+                    const {photo,info}=await compressCard(file);
+                    pick.value="";note("");
+                    const save=button("Saqlaş",()=>task(async()=>{
+                        note("Saqlanmoqda…");
+                        const kind=category.value;
+                        let result;
+                        try{result=await call("add",{kind,photo});}
+                        catch{controls();view.replaceChildren();throw Error();}
+                        rows.unshift({kind,id:result.id});index=0;fill();controls();
+                        await show();note("✅ Surat saqlandi.");top();
+                    },"Natijani tekşiriş uçun röyxatni yangilang."));
+                    main.replaceChildren(node("strong",labels[category.value]),imageFor(photo),node("div",info),save,
+                        button("Bekor qiliş",()=>{controls();note("");top();}));
+                    top();
+                },"Suratni oçib bölmadi. JPG yoki PNG tanlang.");
+            };
+            fill();controls();top();reload();
+        }
         function draw(){
             note("");
             const time=node("input");time.type="time";time.value=data.time;time.setAttribute("aria-label","Tabrik vaqti");
@@ -247,7 +370,7 @@
             saveTime.disabled=true;time.oninput=()=>{saveTime.disabled=!time.value||time.value===data.time;};
             main.replaceChildren(node("strong","🎂 Tuğilgan kun · Toşkent vaqti"),time,saveTime,
                 node("div","Avtomatik yuboriş hali ulanmagan. Bu yerda tabriklarni tayyorlaşingiz mumkin."),
-                button("＋ Tabrik qöşiş",()=>edit(null),true),button("Yangilaş",()=>run("list")));
+                button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("Yangilaş",()=>run("list")));
             if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
                 const rows=data.items.filter(item=>item.kind===key);
