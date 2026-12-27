@@ -269,6 +269,58 @@
                 throw Error();
             }finally{URL.revokeObjectURL(src);canvas.width=canvas.height=0;}
         }
+        function testScreen(){
+            const path="/api/admin/test-greeting";
+            const back=button("← Tabriklar",draw);
+            const audience=node("select"),preview=node("div");
+            audience.setAttribute("aria-label","Tabrik kim uçun?");
+            for(const [id,name] of [["male","👨 Erkaklar"],["female","👩 Ayollar"],["child","🎈 Bolalar"]])
+                audience.add(new Option(name,id));
+            Object.assign(audience.style,{width:"100%",minHeight:"48px",fontSize:"17px",padding:"10px",borderRadius:"10px"});
+            Object.assign(preview.style,{display:"grid",gap:"12px",gridTemplateColumns:"minmax(0,1fr)"});
+            const refresh=button("Boşqa namuna",load);
+            async function load(){
+                if(busy)return;
+                busy=true;main.inert=true;note("Yuklanmoqda…");preview.replaceChildren();
+                const kind=audience.value;
+                try{
+                    if(!data.items.some(t=>t.enabled&&["family","islamic",kind].includes(t.kind))){
+                        note("Mos faol tabrik yöq. Avval tabrikni faollaştiring.",true);return;
+                    }
+                    const p=await adminRequest(path,{action:"preview",audience:kind});
+                    if(!preview.isConnected)return;
+                    note("");
+                    const message=node("div",p.text);
+                    Object.assign(message.style,{whiteSpace:"pre-wrap",padding:"14px",borderRadius:"12px",background:"#e7f7ee",color:"#193d32",lineHeight:"1.5"});
+                    preview.append(node("strong","Guruh: "+p.group));
+                    if(p.photo){
+                        const img=node("img");img.alt="Tabrik surati";
+                        Object.assign(img.style,{width:"100%",maxHeight:"46vh",objectFit:"contain",borderRadius:"10px"});
+                        img.src=p.photo;await img.decode();preview.append(img);
+                    }else preview.append(node("div","Bu bölimda surat yöq. Faqat matn yuboriladi."));
+                    const send=button("Guruhga yuboriş",async()=>{
+                        if(busy||kind!==audience.value||!preview.isConnected)return;
+                        busy=true;main.inert=true;
+                        try{
+                            if(!await confirmChange("Sinov tabrigini «"+p.group+"» guruhiga yuborasizmi? Guruh a’zolari uni köradi.")||!preview.isConnected)return;
+                            send.disabled=true;send.textContent="Yuborilmoqda…";
+                            const result=await adminRequest(path,{action:"send",audience:kind,group:p.group,
+                                confirmed:true,previewText:p.text,templateId:p.templateId,cardId:p.cardId});
+                            if(!result.sent)throw Error();
+                            send.replaceWith(node("strong","✅ Sinov tabrigi yuborildi."));
+                            note("✅ "+p.group+" · Yuborildi.");
+                        }catch{
+                            send.replaceWith(node("strong","Yuborilgani tasdiqlanmadi. Qayta urinişdan oldin guruhni tekşiring."));
+                        }finally{busy=false;main.inert=false;}
+                    },true);
+                    preview.append(message,send);
+                }catch{note("Namuna yuklanmadi. Qayta urinib köring.",true);}
+                finally{busy=false;main.inert=false;}
+            }
+            audience.onchange=load;
+            main.replaceChildren(back,node("strong","🧪 Sinov tabrigi"),audience,preview,refresh);
+            top();load();
+        }
         function gallery(){
             const labels={male:"👨 Erkaklar",female:"👩 Ayollar",child:"🎈 Bolalar (18 yoşgaça)"};
             const api=(action,params={})=>adminRequest("/api/admin/cards",{action,...params});
@@ -562,7 +614,7 @@
             saveTime.disabled=true;time.oninput=()=>{saveTime.disabled=!time.value||time.value===data.time;};
             main.replaceChildren(node("strong","🎂 Tuğilgan kun · Toşkent vaqti"),time,saveTime,
                 node("div","Avtomatik yuboriş hali ulanmagan. Bu yerda tabriklarni tayyorlaşingiz mumkin."),
-                button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("Yangilaş",()=>run("list")));
+                button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list")));
             if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
                 const rows=data.items.filter(item=>item.kind===key);
