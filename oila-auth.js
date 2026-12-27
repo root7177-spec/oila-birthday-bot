@@ -205,6 +205,7 @@
                 const r=await adminRequest("/api/admin/birthday",{action,...fields});
                 if(!box.isConnected)return;
                 if(!Array.isArray(r.items))throw Error();
+                if(action==="settings"&&(r.time!==fields.time||r.enabled!==fields.enabled))throw Error();
                 data=r;draw();note(action==="list"?"":action==="archive"?"Tabrik öçirildi.":"✅ Saqlandi.");
                 if(action!=="list")top();
             }catch{
@@ -610,10 +611,37 @@
             note("");
             const time=node("input");time.type="time";time.value=data.time;time.setAttribute("aria-label","Tabrik vaqti");
             Object.assign(time.style,{width:"100%",minWidth:"0",boxSizing:"border-box",fontSize:"18px",minHeight:"48px"});
-            const saveTime=button("Vaqtni saqlaş",()=>run("settings",{time:time.value,enabled:data.enabled}));
-            saveTime.disabled=true;time.oninput=()=>{saveTime.disabled=!time.value||time.value===data.time;};
-            main.replaceChildren(node("strong","🎂 Tuğilgan kun · Toşkent vaqti"),time,saveTime,
-                node("div","Avtomatik yuboriş hali ulanmagan. Bu yerda tabriklarni tayyorlaşingiz mumkin."),
+            let enabled=data.enabled===true;
+            const groupName=verifiedGroup.name;
+            const toggle=button("",()=>{enabled=!enabled;updateSettings();});
+            toggle.setAttribute("role","switch");
+            toggle.setAttribute("aria-label","Avtomatik yuboriş");
+            Object.assign(toggle.style,{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",textAlign:"left",padding:"12px"});
+            const label=node("span"),track=node("span"),knob=node("span");
+            Object.assign(track.style,{display:"block",flex:"0 0 50px",height:"28px",borderRadius:"18px",padding:"3px",boxSizing:"border-box"});
+            Object.assign(knob.style,{display:"block",borderRadius:"50%",width:"22px",height:"22px",background:"white"});
+            track.append(knob);toggle.append(label,track);
+            const saveTime=button("Saqlaş",()=>run("settings",{time:time.value,enabled}),true);
+            const hint=node("div");
+            const timeLabel=node("label","Yuboriş vaqti · Toşkent");
+            time.id="oila-greeting-time";timeLabel.htmlFor=time.id;
+            function updateSettings(){
+                const dirty=enabled!==data.enabled||time.value!==data.time;
+                toggle.setAttribute("aria-checked",String(enabled));
+                label.textContent=enabled?"Avtomatik yuboriş yoqilgan":"Avtomatik yuboriş öçirilgan";
+                track.style.background=enabled?"#08704b":"#627687";
+                knob.style.transform=enabled?"translateX(22px)":"none";
+                toggle.style.background=enabled?"#e1f5eb":"#e7eff6";
+                toggle.style.color=enabled?"#0d5c42":"#253f54";
+                saveTime.disabled=!dirty||!time.value||!time.validity.valid;
+                saveTime.textContent=dirty?"Saqlaş":"Saqlandi";
+                hint.hidden=!dirty;
+                hint.textContent="Özgarişlar «Saqlaş» tugmasini bosgandan keyin kuçga kiradi.";
+                note("");
+            }
+            time.oninput=time.onchange=updateSettings;
+            updateSettings();
+            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),toggle,timeLabel,time,hint,saveTime,
                 button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list")));
             if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
