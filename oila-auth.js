@@ -99,9 +99,30 @@
         return button;
     }
 
+    const accessText={
+        uz:["Kirişni töxtatiş","Kirişni tiklaş","Kiriş töxtatildi","Faqat akkaunt egasini tekşirgandan keyin kirişni tiklang.","Bu guruhda Oila ilovasiga kirişingiz töxtatilgan. Guruh egasiga murojaat qiling."],
+        ru:["Заморозить доступ","Вернуть доступ","Доступ заморожен","Восстановите доступ только после проверки владельца аккаунта.","Доступ к Oila в этой группе заморожен. Обратитесь к владельцу группы."],
+        en:["Freeze access","Restore access","Access frozen","Verify the account owner before restoring access.","Access is frozen in this group. Contact the group owner."],
+        tr:["Erişimi durdur","Erişimi geri ver","Erişim durduruldu","Önce hesap sahibini doğrulayın.","Bu grupta erişiminiz durduruldu. Grup sahibiyle iletişime geçin."],
+        kk:["Кіруді тоқтату","Кіруді қалпына келтіру","Кіру тоқтатылды","Алдымен аккаунт иесін тексеріңіз.","Бұл топқа кіру тоқтатылды. Топ иесіне хабарласыңыз."],
+        az:["Girişi dayandır","Girişi bərpa et","Giriş dayandırıldı","Əvvəlcə hesab sahibini yoxlayın.","Bu qrupda girişiniz dayandırılıb. Qrup sahibi ilə əlaqə saxlayın."],
+        tg:["Бастани дастрасӣ","Барқарор кардани дастрасӣ","Дастрасӣ баста шуд","Аввал соҳиби ҳисобро санҷед.","Дастрасӣ ба ин гурӯҳ баста шуд. Ба соҳиби гурӯҳ муроҷиат кунед."]
+    };
+    function accessStopped(){
+        verifiedGroup=null;
+        groupError="access_denied";
+        forgetKinPages();
+        kinImages=new WeakMap();
+        const content=document.getElementById("content");
+        if(content){
+            const warning=node("p",(accessText[document.documentElement.lang]||accessText.uz)[4],"panel");
+            warning.setAttribute("data-no-translate","");
+            content.replaceChildren(warning);
+        }
+    }
     async function adminRequest(path, payload = {}) {
         const initData = window.Telegram?.WebApp?.initData;
-        if (verifiedGroup?.role !== "owner" || !initData) throw new Error("owner_required");
+        if (!["owner","admin"].includes(verifiedGroup?.role) || !initData) throw new Error("owner_required");
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 20000);
         try {
@@ -111,8 +132,9 @@
                 referrerPolicy: "no-referrer", signal: controller.signal,
                 body: JSON.stringify({ initData, ...payload })
             });
-            if (!response.ok) throw new Error("request_failed");
             const result = await response.json();
+            if(response.status===403 && result.error==="member_inactive" && path!=="/api/admin/role")accessStopped();
+            if (!response.ok) throw new Error("request_failed");
             if (result.ok !== true) throw new Error("request_failed");
             return result;
         } finally {
@@ -137,7 +159,7 @@
     function renderAdminPanel() {
         const anchor = document.getElementById("interface-language")?.closest(".panel");
         const existing = document.getElementById("oila-admin-panel");
-        if (!anchor || state !== 2 || verifiedGroup?.role !== "owner") {
+        if (!anchor || state !== 2 || !["owner","admin"].includes(verifiedGroup?.role)) {
             existing?.remove();
             return;
         }
@@ -147,6 +169,8 @@
         if (existing?.dataset.lang === lang) return;
         existing?.remove();
         const labels = adminText[lang] || adminText.uz;
+        const access=accessText[lang]||accessText.uz;
+        const owner=verifiedGroup.role==="owner";
         const roles = groupLabels[lang] || groupLabels.uz;
         const panel = node("section", "", "panel");
         panel.id = "oila-admin-panel";
@@ -179,7 +203,7 @@
                 const name = node("strong", entry.name || ("ID: " + entry.id));
                 name.style.overflowWrap = "anywhere";
                 const role = node("p", roles[entry.role === "admin" ? 6 : 5] +
-                    (entry.eligible ? "" : " · " + labels[11]));
+                    (entry.active===false?" · ❄️ "+access[2]:entry.eligible ? "" : " · " + labels[11]));
                 Object.assign(role.style, { margin: "6px 0 10px", fontSize: "14px" });
                 const targetRole = entry.role === "admin" ? "member" : "admin";
                 const button = makeButton(labels[targetRole === "admin" ? 5 : 6], async () => {
@@ -202,7 +226,37 @@
                     }
                 }, targetRole === "admin");
                 button.disabled = busy || (targetRole === "admin" && !entry.eligible);
-                card.append(name, role, button);
+                card.append(name,node("div","ID "+entry.id),role);
+                if(owner && (entry.active!==false || entry.role==="admin"))card.append(button);
+                if(entry.joined===true && typeof entry.active==="boolean" && (owner || entry.active)){
+                    const active=!entry.active;
+                    const caption=access[active?1:0];
+                    const toggle=makeButton((active?"🔓 ":"❄️ ")+caption,async()=>{
+                        if(busy||!panel.isConnected)return;
+                        const prompt=caption+"?\n"+entry.name+" · ID "+entry.id+
+                            (active?"\n"+access[3]:"");
+                        if(!await confirmChange(prompt)||busy||!panel.isConnected||!entries.includes(entry))return;
+                        busy=true;
+                        status.textContent=labels[3];
+                        draw();
+                        try{
+                            const result=await adminRequest("/api/admin/access",{targetId:entry.id,active});
+                            if(result.active!==active)throw Error();
+                            entry.active=entry.eligible=active;
+                            status.textContent=labels[8];
+                            status.style.color="#227345";
+                        }catch{
+                            status.textContent=labels[9];
+                            status.style.color="#a23b24";
+                        }finally{
+                            busy=false;
+                            if(panel.isConnected)draw();
+                        }
+                    },false);
+                    toggle.disabled=busy;
+                    Object.assign(toggle.style,{width:"100%",marginTop:"10px",minHeight:"48px"});
+                    card.append(toggle);
+                }
                 list.append(card);
             }
             refresh.disabled = busy;
@@ -342,6 +396,7 @@
             });
             if(response.status===401 || response.status===403)forgetKinPages();
             const result = await response.json();
+            if(response.status===403 && result.error==="member_inactive")accessStopped();
             if (!response.ok || result.ok !== true) {
                 throw new Error(typeof result.error === "string" ? result.error : "unavailable");
             }
