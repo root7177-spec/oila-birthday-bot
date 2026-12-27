@@ -1,1923 +1,2041 @@
-const APP_ORIGIN = "https://root7177-spec.github.io";
-const MAX_AUTH_AGE = 3600;
-// Official Telegram production Ed25519 public key.
-const TELEGRAM_PUBLIC_KEY = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
-const encoder = new TextEncoder();
+(() => {
+    "use strict";
 
-function json(data, status = 200, cors = false) {
-    const headers = { "Cache-Control": "no-store" };
-    if (cors) {
-        headers["Access-Control-Allow-Origin"] = APP_ORIGIN;
-        headers["Vary"] = "Origin";
-    }
-    return Response.json(data, { status, headers });
-}
+    const API_BASE = "https://oila-api.root7177.workers.dev";
+    const API_URL = API_BASE + "/api/auth";
+    const messages = {
+        uz: ["Brauzerda sinov rejimi", "Telegram tekşirilmoqda…", "Telegram tasdiqlandi", "Telegram tasdiqlanmadi", "Server bilan aloqa yo‘q. Qayta oçing."],
+        ru: ["Режим просмотра в браузере", "Проверяем Telegram…", "Telegram подтверждён", "Telegram не подтверждён", "Нет связи с сервером. Откройте заново."],
+        tr: ["Tarayıcı önizleme modu", "Telegram doğrulanıyor…", "Telegram doğrulandı", "Telegram doğrulanamadı", "Sunucuya ulaşılamıyor. Yeniden açın."],
+        en: ["Browser preview mode", "Checking Telegram…", "Telegram verified", "Telegram not verified", "Server unavailable. Reopen the app."],
+        kk: ["Браузердегі сынақ режимі", "Telegram тексерілуде…", "Telegram расталды", "Telegram расталмады", "Сервермен байланыс жоқ. Қайта ашыңыз."],
+        az: ["Brauzerdə sınaq rejimi", "Telegram yoxlanılır…", "Telegram təsdiqləndi", "Telegram təsdiqlənmədi", "Serverlə əlaqə yoxdur. Yenidən açın."],
+        tg: ["Реҷаи санҷишӣ дар браузер", "Telegram санҷида мешавад…", "Telegram тасдиқ шуд", "Telegram тасдиқ нашуд", "Сервер дастрас нест. Аз нав кушоед."]
+    };
+    // The active group name is supplied only by the authenticated API.
+    const groupLabels = {
+        uz: ["Guruh tanlanmagan", "Guruh tasdiqlandi", "Guruhga kiriş rad etildi", "Guruhni tekşirib bölmadi", "Guruh egasi", "A’zo", "Administrator"],
+        ru: ["Группа не выбрана", "Группа подтверждена", "Нет доступа к группе", "Не удалось проверить группу", "Владелец", "Участник", "Администратор"],
+        tr: ["Grup seçilmedi", "Grup doğrulandı", "Gruba erişim reddedildi", "Grup doğrulanamadı", "Grup sahibi", "Üye", "Yönetici"],
+        en: ["No group selected", "Group verified", "Group access denied", "Could not verify group", "Group owner", "Member", "Administrator"],
+        kk: ["Топ таңдалмаған", "Топ расталды", "Топқа кіруге рұқсат жоқ", "Топты тексеру мүмкін болмады", "Топ иесі", "Мүше", "Әкімші"],
+        az: ["Qrup seçilməyib", "Qrup təsdiqləndi", "Qrupa giriş qadağandır", "Qrupu yoxlamaq mümkün olmadı", "Qrup sahibi", "Üzv", "Administrator"],
+        tg: ["Гурӯҳ интихоб нашудааст", "Гурӯҳ тасдиқ шуд", "Дастрасӣ ба гурӯҳ рад шуд", "Санҷиши гурӯҳ имконнопазир шуд", "Соҳиби гурӯҳ", "Аъзо", "Маъмур"]
+    };
+    const icons = ["🌐", "…", "✅", "⚠️", "⚠️"];
+    const colors = ["#526e83", "#286ca8", "#227345", "#a23b24", "#a23b24"];
+    const backgrounds = ["#e1edf5", "#e1efff", "#e3f5ed", "#fff0dd", "#fff0dd"];
+    let state = 1;
+    let verifiedGroup = null;
+    let groupError = null;
 
-function equal(a, b) {
-    if (!a || !b || a.length !== b.length) return false;
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) {
-        diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    }
-    return diff === 0;
-}
+    function renderHome() {
+        const home = document.getElementById("home-page");
+        const banner = home?.querySelector(".group-banner");
+        if (!banner) return;
 
-function rejectAuth(reason) {
-    console.warn("OILA_AUTH: " + reason);
-    return null;
-}
-
-function hexBytes(hex) {
-    return Uint8Array.from(hex.match(/../g), x => parseInt(x, 16));
-}
-
-function dataCheckString(fields, excluded = []) {
-    return Array.from(fields)
-        .filter(([key]) => !excluded.includes(key))
-        .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-        .map(([key, value]) => key + "=" + value)
-        .join("\n");
-}
-
-// Telegram's independently authenticated Ed25519 signature.
-// Bot identity comes exclusively from our server-side token.
-async function verifyEd25519(fields, token) {
-    const botId = /^(\d+):/.exec(token)?.[1];
-    const value = fields.get("signature");
-    if (!botId) return "invalid_configured_bot_id";
-    if (!value) return "signature_missing";
-    if (!/^[A-Za-z0-9_-]{86}(?:==)?$/.test(value)) return "invalid_signature_format";
-
-    try {
-        const base64 = value.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "") + "==";
-        const signature = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-        if (signature.length !== 64) return "invalid_signature_format";
-
-        const publicKey = await crypto.subtle.importKey(
-            "raw", hexBytes(TELEGRAM_PUBLIC_KEY), { name: "Ed25519" }, false, ["verify"]
-        );
-
-        const checkString = botId + ":WebAppData\n" +
-            dataCheckString(fields, ["hash", "signature"]);
-
-        const verified = await crypto.subtle.verify(
-            { name: "Ed25519" }, publicKey, signature, encoder.encode(checkString)
-        );
-        return verified ? "verified" : "signature_mismatch";
-    } catch {
-        return "verification_exception";
-    }
-}
-
-async function validateTelegram(initData, token) {
-    if (typeof initData !== "string" || !initData || initData.length > 16000) {
-        return rejectAuth("missing_or_large_init_data");
-    }
-    if (typeof token !== "string" || !token.trim()) return rejectAuth("missing_bot_token");
-    token = token.trim();
-
-    const fields = new URLSearchParams(initData);
-    const hash = fields.get("hash");
-    if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) return rejectAuth("invalid_hash_format");
-
-    const seen = new Set();
-    for (const [key, value] of fields) {
-        if (seen.has(key) || !/^[a-zA-Z0-9_]+$/.test(key) ||
-            /[\r\n]/.test(value)) return rejectAuth("invalid_fields");
-        seen.add(key);
-    }
-
-    const rawDate = fields.get("auth_date");
-    if (!rawDate || !/^\d+$/.test(rawDate)) return rejectAuth("invalid_auth_date");
-    const date = Number(rawDate);
-    const age = Math.floor(Date.now() / 1000) - date;
-    if (!Number.isSafeInteger(date)) return rejectAuth("invalid_auth_date");
-    if (age < -60) return rejectAuth("future_auth_date");
-    if (age > MAX_AUTH_AGE) return rejectAuth("expired_auth_date");
-
-    const checkString = dataCheckString(fields, ["hash"]);
-
-    const algorithm = { name: "HMAC", hash: "SHA-256" };
-    const baseKey = await crypto.subtle.importKey(
-        "raw", encoder.encode("WebAppData"), algorithm, false, ["sign"]
-    );
-    const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(token));
-    const verifyKey = await crypto.subtle.importKey(
-        "raw", secret, algorithm, false, ["verify"]
-    );
-    const signature = hexBytes(hash);
-    const valid = await crypto.subtle.verify(
-        "HMAC", verifyKey, signature, encoder.encode(checkString)
-    );
-    let verifiedBy = "hmac";
-    if (!valid) {
-        const result = await verifyEd25519(fields, token);
-        if (result !== "verified") {
-            return rejectAuth("hmac_mismatch_ed25519_" + result);
+        let status = home.querySelector("#oila-auth-status");
+        if (!status) {
+            status = document.createElement("div");
+            status.id = "oila-auth-status";
+            status.setAttribute("role", "status");
+            status.setAttribute("aria-live", "polite");
+            status.setAttribute("data-no-translate", "");
+            Object.assign(status.style, {
+                padding: "9px 12px",
+                margin: "10px 0",
+                fontSize: "14px",
+                lineHeight: "1.4",
+                fontWeight: "600",
+                borderRadius: "9px"
+            });
+            banner.insertAdjacentElement("afterend", status);
         }
-        verifiedBy = "ed25519";
-    }
-
-    let user;
-    try {
-        user = JSON.parse(fields.get("user") || "null");
-    } catch {
-        return rejectAuth("invalid_user_json");
-    }
-    if (!user || !Number.isSafeInteger(user.id) || user.id <= 0 || user.is_bot) {
-        return rejectAuth("invalid_user");
-    }
-    console.info("OILA_AUTH: verified_" + verifiedBy);
-    return { user, startParam: fields.get("start_param") || "" };
-}
-
-// Phase 1: only explicitly named test groups may be activated.
-// Never store family names, phone numbers, photos or individual Telegram IDs in this phase.
-function isTestTitle(title) {
-    return typeof title === "string" && /^Oila TEST(?: [1-9][0-9]?)?$/i.test(title.trim());
-}
-
-function isGroupId(id) {
-    return Number.isSafeInteger(id) && id < 0;
-}
-
-function botId(env) {
-    const id = Number(/^(\d+):/.exec((env.TELEGRAM_BOT_TOKEN || "").trim())?.[1]);
-    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("bot_configuration");
-    return id;
-}
-
-function base64url(bytes) {
-    return btoa(String.fromCharCode(...bytes))
-        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64url(value) {
-    const encoded = value.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = encoded + "=".repeat((4 - encoded.length % 4) % 4);
-    return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
-}
-
-async function groupSigningKey(env) {
-    const secret = env.GROUP_LINK_SECRET || "";
-    if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Error("group_secret_configuration");
-    return crypto.subtle.importKey(
-        "raw", hexBytes(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
-    );
-}
-
-async function createGroupLink(chatId, env) {
-    if (!isGroupId(chatId)) throw new Error("invalid_group");
-    const key = await groupSigningKey(env);
-    const signature = await crypto.subtle.sign(
-        "HMAC", key, encoder.encode("oila-group-v1:" + chatId)
-    );
-    return "g1_" + (-chatId) + "_" + base64url(new Uint8Array(signature));
-}
-
-async function groupIdFromLink(value, env) {
-    if (typeof value !== "string") return null;
-    const match = /^g1_([1-9][0-9]{0,15})_([A-Za-z0-9_-]{43})$/.exec(value);
-    if (!match) return null;
-    const chatId = -Number(match[1]);
-    if (!isGroupId(chatId) || String(-chatId) !== match[1]) return null;
-    const signature = fromBase64url(match[2]);
-    if (signature.length !== 32 || base64url(signature) !== match[2]) return null;
-    const key = await groupSigningKey(env);
-    const verified = await crypto.subtle.verify(
-        "HMAC", key, signature, encoder.encode("oila-group-v1:" + chatId)
-    );
-    return verified ? chatId : null;
-}
-
-async function telegram(env, method, payload) {
-    const response = await fetch(
-        "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN.trim() + "/" + method,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-            redirect: "error"
+        const language = document.documentElement.lang || "uz";
+        const labels = groupLabels[language] || groupLabels.uz;
+        const groupName = home.querySelector("#group-name");
+        if (groupName) {
+            groupName.setAttribute("data-no-translate", "");
+            const name = verifiedGroup?.name || labels[0];
+            if (groupName.textContent !== name) groupName.textContent = name;
         }
-    );
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error("telegram_request_failed");
-    return result.result;
-}
-
-async function db(env, query = "", options = {}, table = "oila_groups") {
-    if (!["oila_groups", "oila_group_members", "oila_people", "oila_people_private",
-        "oila_relationships","oila_profile_claims"].includes(table)) throw new Error("database_table");
-    const base = (env.SUPABASE_URL || "").replace(/\/+$/, "");
-    if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base) || !env.SUPABASE_SECRET_KEY) {
-        throw new Error("database_configuration");
-    }
-    const response = await fetch(base + "/rest/v1/" + table + query, {
-        ...options,
-        redirect: "error",
-        headers: {
-            apikey: env.SUPABASE_SECRET_KEY,
-            "Content-Type": "application/json",
-            ...(options.headers || {})
+        let label = icons[state] + " " + (messages[language] || messages.uz)[state];
+        let styleState = state;
+        if (state === 2 && verifiedGroup) {
+            label += " · " + labels[1] + " (" + labels[verifiedGroup.role === "owner" ? 4 : verifiedGroup.role === "admin" ? 6 : 5] + ")";
+        } else if (state === 2 && groupError) {
+            label += " · ⚠️ " + labels[groupError === "access_denied" ? 2 : 3];
+            styleState = 3;
         }
-    });
-    if (!response.ok) throw new Error("database_request_failed");
-    return response;
-}
-
-async function getGroupRow(chatId, env) {
-    if (!isGroupId(chatId)) throw new Error("invalid_group");
-    const query = "?select=chat_id,group_name,is_active&chat_id=eq." + chatId + "&limit=1";
-    const response = await db(env, query);
-    const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length > 1) throw new Error("database_response");
-    return rows[0] || null;
-}
-
-async function ensureTestGroup(chatId, title, env) {
-    if (!isGroupId(chatId) || !isTestTitle(title)) throw new Error("test_group_only");
-    let row = await getGroupRow(chatId, env);
-    if (!row) {
-        await db(env, "?on_conflict=chat_id", {
-            method: "POST",
-            headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-            body: JSON.stringify({ chat_id: chatId, group_name: title.trim() })
-        });
-        row = await getGroupRow(chatId, env);
+        if (status.textContent !== label) status.textContent = label;
+        status.style.color = colors[styleState];
+        status.style.backgroundColor = backgrounds[styleState];
     }
-    return row?.is_active === true;
-}
 
-function isMember(member) {
-    return ["creator", "administrator", "member"].includes(member?.status) ||
-        (member?.status === "restricted" && member.is_member === true);
-}
+    // Owner-only settings panel. The server still checks the current Telegram
+    // creator status, signed group link and membership for every operation.
+    const adminText = {
+        uz: ["Administratorlar", "Ilovani şu guruhda oçgan a’zolar.", "Yangilaş", "Yuklanmoqda…", "Hozirça a’zolar yöq.", "Administrator qiliş", "Huquqni olib taşlaş", "Tasdiqlaysizmi?", "Huquqlar yangilandi.", "Amal bajarilmadi. Qayta urinib köring.", "Yana", "A’zo faol emas"],
+        ru: ["Администраторы", "Участники, открывшие приложение в этой группе.", "Обновить", "Загрузка…", "Пока нет участников.", "Назначить администратором", "Снять права", "Подтвердить изменение прав?", "Права обновлены.", "Не удалось выполнить действие. Попробуйте снова.", "Ещё", "Участник неактивен"],
+        tr: ["Yöneticiler", "Bu grupta uygulamayı açan üyeler.", "Yenile", "Yükleniyor…", "Henüz üye yok.", "Yönetici yap", "Yetkiyi kaldır", "Değişikliği onaylıyor musunuz?", "Yetkiler güncellendi.", "İşlem başarısız. Tekrar deneyin.", "Daha fazla", "Üye etkin değil"],
+        en: ["Administrators", "Members who opened the app in this group.", "Refresh", "Loading…", "No members yet.", "Make administrator", "Revoke access", "Confirm the role change?", "Role updated.", "Action failed. Try again.", "More", "Member inactive"],
+        kk: ["Әкімшілер", "Осы топта қолданбаны ашқан мүшелер.", "Жаңарту", "Жүктелуде…", "Әзірге мүшелер жоқ.", "Әкімші ету", "Құқықты алып тастау", "Өзгерісті растайсыз ба?", "Құқықтар жаңартылды.", "Әрекет орындалмады. Қайталап көріңіз.", "Тағы", "Мүше белсенді емес"],
+        az: ["Administratorlar", "Bu qrupda tətbiqi açan üzvlər.", "Yenilə", "Yüklənir…", "Hələ üzv yoxdur.", "Administrator et", "Səlahiyyəti ləğv et", "Dəyişikliyi təsdiq edirsiniz?", "Səlahiyyət yeniləndi.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Daha çox", "Üzv aktiv deyil"],
+        tg: ["Маъмурон", "Аъзое, ки барномаро дар ин гурӯҳ кушодаанд.", "Навсозӣ", "Бор мешавад…", "Ҳоло аъзо нест.", "Маъмур кардан", "Ҳуқуқро бекор кардан", "Тағйиротро тасдиқ мекунед?", "Ҳуқуқҳо нав шуданд.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Бештар", "Аъзо ғайрифаъол аст"]
+    };
 
-function groupDenied(reason) {
-    console.warn("OILA_GROUP: " + reason);
-    return { group: null, group_error: "access_denied" };
-}
+    function node(tag, value = "", className = "") {
+        const element = document.createElement(tag);
+        if (value) element.textContent = value;
+        if (className) element.className = className;
+        return element;
+    }
 
-// Return the verified context for use *on the server only*. Do not accept
-// any group ID, caller ID or caller role supplied separately by the browser.
-async function checkGroupContext(identity, env, includeMembership=false) {
-    if (!identity.startParam) return { group: null };
-    try {
-        const chatId = await groupIdFromLink(identity.startParam, env);
-        if (chatId === null) return groupDenied("invalid_link");
-        // Independent read-only checks can run concurrently after the
-        // signed group link is verified. All four must pass before any
-        // participant is enrolled or profile data is read.
-        const started = Date.now();
-        const [bot, member, chat, row, membership] = await Promise.all([
-            telegram(env, "getChatMember", { chat_id: chatId, user_id: botId(env) }),
-            telegram(env, "getChatMember", { chat_id: chatId, user_id: identity.user.id }),
-            telegram(env, "getChat", { chat_id: chatId }),
-            getGroupRow(chatId, env),
-            includeMembership ? readMembership(chatId, identity.user.id, env) : null
-        ]);
-        if (bot?.status !== "administrator") return groupDenied("bot_not_admin");
-        if (!isMember(member) || member?.user?.id !== identity.user.id ||
-            member.user.is_bot === true) return groupDenied("not_member");
-        if (chat?.id !== chatId || !["group", "supergroup"].includes(chat.type) ||
-            !isTestTitle(chat.title)) return groupDenied("test_group_only");
-        // Do not cache or bypass checks. Failure still denies access.
-        console.info("OILA_PERF: group_check_ms=" + (Date.now() - started));
-        if (!row || Number(row.chat_id) !== chatId || row.is_active !== true) {
-            return groupDenied("group_inactive_or_missing");
+    function makeButton(label, onClick, primary = true) {
+        const button = node("button", label, primary ? "primary-button" : "back-button");
+        button.type = "button";
+        Object.assign(button.style, { minHeight: "44px", whiteSpace: "normal" });
+        button.addEventListener("click", onClick);
+        return button;
+    }
+
+    const accessText={
+        uz:["Kirişni töxtatiş","Kirişni tiklaş","Kiriş töxtatildi","Faqat akkaunt egasini tekşirgandan keyin kirişni tiklang.","Bu guruhda Oila ilovasiga kirişingiz töxtatilgan. Guruh egasiga murojaat qiling."],
+        ru:["Заморозить доступ","Вернуть доступ","Доступ заморожен","Восстановите доступ только после проверки владельца аккаунта.","Доступ к Oila в этой группе заморожен. Обратитесь к владельцу группы."],
+        en:["Freeze access","Restore access","Access frozen","Verify the account owner before restoring access.","Access is frozen in this group. Contact the group owner."],
+        tr:["Erişimi durdur","Erişimi geri ver","Erişim durduruldu","Önce hesap sahibini doğrulayın.","Bu grupta erişiminiz durduruldu. Grup sahibiyle iletişime geçin."],
+        kk:["Кіруді тоқтату","Кіруді қалпына келтіру","Кіру тоқтатылды","Алдымен аккаунт иесін тексеріңіз.","Бұл топқа кіру тоқтатылды. Топ иесіне хабарласыңыз."],
+        az:["Girişi dayandır","Girişi bərpa et","Giriş dayandırıldı","Əvvəlcə hesab sahibini yoxlayın.","Bu qrupda girişiniz dayandırılıb. Qrup sahibi ilə əlaqə saxlayın."],
+        tg:["Бастани дастрасӣ","Барқарор кардани дастрасӣ","Дастрасӣ баста шуд","Аввал соҳиби ҳисобро санҷед.","Дастрасӣ ба ин гурӯҳ баста шуд. Ба соҳиби гурӯҳ муроҷиат кунед."]
+    };
+    function accessStopped(){
+        verifiedGroup=null;
+        groupError="access_denied";
+        forgetKinPages();
+        kinImages=new WeakMap();
+        const content=document.getElementById("content");
+        if(content){
+            const warning=node("p",(accessText[document.documentElement.lang]||accessText.uz)[4],"panel");
+            warning.setAttribute("data-no-translate","");
+            content.replaceChildren(warning);
         }
-        return { membership, context: { chatId, title: chat.title, member, actorId: identity.user.id } };
-    } catch {
-        console.warn("OILA_GROUP: verification_failed");
-        return { group: null, group_error: "unavailable" };
     }
-}
-
-function isUserId(id) {
-    return Number.isSafeInteger(id) && id > 0;
-}
-
-const MEMBER_COLUMNS = "chat_id,telegram_user_id,role,is_active";
-function membershipFilter(chatId, userId) {
-    if (!isGroupId(chatId) || !isUserId(userId)) throw new Error("invalid_member_id");
-    return "chat_id=eq." + chatId + "&telegram_user_id=eq." + userId;
-}
-
-function validMembership(row, chatId, userId) {
-    return row && Number(row.chat_id) === chatId && Number(row.telegram_user_id) === userId &&
-        ["owner", "admin", "member"].includes(row.role) && typeof row.is_active === "boolean";
-}
-
-async function readMembership(chatId, userId, env) {
-    const res = await db(env, "?select=" + MEMBER_COLUMNS + "&" +
-        membershipFilter(chatId, userId) + "&limit=2", {}, "oila_group_members");
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length > 1 ||
-        (rows.length && !validMembership(rows[0], chatId, userId))) {
-        throw new Error("invalid_member_response");
-    }
-    return rows[0] || null;
-}
-
-// Opening a signed test-group link enrolls a verified test participant.
-// Store only the group and Telegram account IDs and the access role;
-// never overwrite a role on repeated sign-in. Ownership is always live.
-async function enrollTestMember(context, env) {
-    const { chatId, actorId } = context;
-    let row = await readMembership(chatId, actorId, env);
-    if (!row) {
-        await db(env, "?on_conflict=chat_id,telegram_user_id", {
-            method: "POST",
-            headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-            body: JSON.stringify({ chat_id: chatId, telegram_user_id: actorId, role: "member" })
-        }, "oila_group_members");
-        row = await readMembership(chatId, actorId, env);
-    }
-    if (!row) throw new Error("membership_missing");
-    return row;
-}
-
-async function resolveGroup(identity, env) {
-    const result = await checkGroupContext(identity, env);
-    if (!result.context) return result;
-    const context = result.context;
-    try {
-        const owner = context.member.status === "creator";
-        // The creator is determined by Telegram, never a stored 'owner' role.
-        const row = await enrollTestMember(context, env);
-        if (!owner && !row.is_active) return groupDenied("member_inactive");
-        const role = owner ? "owner" : row.role === "admin" ? "admin" : "member";
-        console.info("OILA_GROUP: verified");
-        return { group: { name: context.title, role } };
-    } catch {
-        console.warn("OILA_GROUP: membership_failed");
-        return { group: null, group_error: "unavailable" };
-    }
-}
-
-const MEMBER_PAGE_SIZE = 12;
-
-// List only accounts which opened this particular verified test group.
-// Telegram names are obtained live and returned only to the group's creator;
-// never store names, usernames, family information or photos in this phase.
-async function listMembers(context, cursor, env) {
-    if (cursor !== 0 && !isUserId(cursor)) return json({ ok: false, error: "invalid_cursor" }, 400, true);
-    const chatId = context.chatId;
-    const query = "?select=" + MEMBER_COLUMNS + "&chat_id=eq." + chatId +
-        "&telegram_user_id=gt." + cursor + "&order=telegram_user_id.asc&limit=" + (MEMBER_PAGE_SIZE + 1);
-    const res = await db(env, query, {}, "oila_group_members");
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length > MEMBER_PAGE_SIZE + 1 ||
-        rows.some(row => !isUserId(Number(row?.telegram_user_id)) ||
-            !validMembership(row, chatId, Number(row.telegram_user_id)))) {
-        throw new Error("invalid_member_list");
-    }
-    const page = rows.slice(0, MEMBER_PAGE_SIZE);
-    const members = await Promise.all(page.map(async row => {
-        const id = Number(row.telegram_user_id);
-        if (id === context.actorId || (context.member.status!=="creator" && row.role!=="member")) return null;
+    async function adminRequest(path, payload = {}) {
+        const initData = window.Telegram?.WebApp?.initData;
+        if (!["owner","admin"].includes(verifiedGroup?.role) || !initData) throw new Error("owner_required");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
         try {
-            const live = await telegram(env, "getChatMember", { chat_id: chatId, user_id: id });
-            if (live?.user?.id !== id || live.user.is_bot === true || live.status === "creator") return null;
-            const joined = isMember(live);
-            if (!joined && row.role !== "admin" && context.member.status!=="creator") return null;
-            return {
-                id,
-                name: joined ? [live.user.first_name, live.user.last_name].filter(x => typeof x === "string" && x).join(" ").slice(0, 140) : "",
-                role: row.role === "admin" ? "admin" : "member",
-                active:row.is_active, joined, departed:["left","kicked"].includes(live.status), eligible: joined && row.is_active === true
-            };
-        } catch {
-            // Failed Telegram checks must not permit an assignment.
-            return row.role === "admin" ? { id, name: "", role: "admin", eligible: false } : null;
+            const response = await fetch(API_BASE + path, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                credentials: "omit", cache: "no-store", redirect: "error",
+                referrerPolicy: "no-referrer", signal: controller.signal,
+                body: JSON.stringify({ initData, ...payload })
+            });
+            const result = await response.json();
+            if(response.status===403 && result.error==="member_inactive" && path!=="/api/admin/role")accessStopped();
+            if (!response.ok) throw new Error("request_failed");
+            if (result.ok !== true) throw new Error("request_failed");
+            return result;
+        } finally {
+            clearTimeout(timer);
         }
-    }));
-    return json({
-        ok: true,
-        members: members.filter(Boolean),
-        nextCursor: rows.length > MEMBER_PAGE_SIZE ? Number(page.at(-1).telegram_user_id) : null
-    }, 200, true);
-}
-
-async function changeMemberRole(context, targetId, role, env) {
-    const chatId = context.chatId;
-    if (!isUserId(targetId) || targetId === context.actorId || targetId === botId(env) ||
-        !["admin", "member"].includes(role)) return json({ ok: false, error: "invalid_target" }, 400, true);
-    const row = await readMembership(chatId, targetId, env);
-    if (!row) return json({ ok: false, error: "member_not_found" }, 404, true);
-    if (role === "admin") {
-        if (!row.is_active) return json({ ok: false, error: "member_inactive" }, 403, true);
-        const live = await telegram(env, "getChatMember", { chat_id: chatId, user_id: targetId });
-        if (!isMember(live) || live?.user?.id !== targetId || live.user.is_bot === true ||
-            live.status === "creator") return json({ ok: false, error: "target_not_eligible" }, 403, true);
     }
-    // Recheck owner immediately before the update. Revoke also works for a
-    // departed or inactive user, but never updates the actor's own row.
-    const owner = await telegram(env, "getChatMember", { chat_id: chatId, user_id: context.actorId });
-    if (owner?.status !== "creator" || owner?.user?.id !== context.actorId) {
-        return json({ ok: false, error: "owner_required" }, 403, true);
-    }
-    const group = await getGroupRow(chatId, env);
-    if (!group || Number(group.chat_id) !== chatId || group.is_active !== true) {
-        return json({ ok: false, error: "group_inactive" }, 403, true);
-    }
-    const query = "?select=" + MEMBER_COLUMNS + "&" + membershipFilter(chatId, targetId) +
-        (role === "admin" ? "&is_active=eq.true" : "");
-    const res = await db(env, query, {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ role })
-    }, "oila_group_members");
-    const updated = await res.json();
-    if (!Array.isArray(updated) || updated.length !== 1 ||
-        !validMembership(updated[0], chatId, targetId) || updated[0].role !== role) {
-        return json({ ok: false, error: "update_failed" }, 409, true);
-    }
-    console.info("OILA_ADMIN: role_updated");
-    return json({ ok: true, role }, 200, true);
-}
 
-async function setMemberAccess(context,body,env) {
-    const {actorId,chatId}=context;
-    const {targetId,active}=body;
-    const reject=(error,status=403)=>json({ok:false,error},status,true);
-    if(!isUserId(targetId) || targetId===actorId || targetId===botId(env) ||
-       typeof active!=="boolean")return reject("invalid_target",400);
-    const [actor,target,actorRow,targetRow,group]=await Promise.all([
-        telegram(env,"getChatMember",{chat_id:chatId,user_id:actorId}),
-        telegram(env,"getChatMember",{chat_id:chatId,user_id:targetId}),
-        readMembership(chatId,actorId,env),readMembership(chatId,targetId,env),getGroupRow(chatId,env)
-    ]);
-    if(!group?.is_active || Number(group.chat_id)!==chatId ||
-       actor?.user?.id!==actorId || actor.user.is_bot!==false || !isMember(actor) ||
-       target?.user?.id!==targetId || target.user.is_bot!==false || target.status==="creator" ||
-       (!isMember(target) && (active || context.member.status!=="creator" || !["left","kicked"].includes(target.status))) ||
-       !targetRow)return reject("access_denied");
-    const owner=actor.status==="creator" && context.member.status==="creator";
-    if(!owner && (active || !actorRow?.is_active || actorRow.role!=="admin" ||
-       targetRow.role!=="member"))return reject("owner_required");
-    if(targetRow.is_active===active)return reject("refresh_required",409);
-    const query="?select="+MEMBER_COLUMNS+"&"+membershipFilter(chatId,targetId)+
-        "&role=eq."+targetRow.role+"&is_active=eq."+(!active);
-    const rows=await (await db(env,query,{method:"PATCH",headers:{Prefer:"return=representation"},
-        body:JSON.stringify({is_active:active})},"oila_group_members")).json();
-    if(!Array.isArray(rows)||rows.length!==1||!validMembership(rows[0],chatId,targetId)||
-        rows[0].is_active!==active)return reject("refresh_required",409);
-    return json({ok:true,active},200,true);
-}
-
-async function adminApi(identity, body, path, env) {
-    const result = await checkGroupContext(identity, env);
-    if (!result.context) return json({ ok: false, error: result.group_error || "group_required" },
-        result.group_error === "unavailable" ? 503 : 403, true);
-    const context = result.context;
-    try {
-        if(context.member.status!=="creator"){
-            const actor=await readMembership(context.chatId,context.actorId,env);
-            if(!actor?.is_active)return json({ok:false,error:"member_inactive"},403,true);
-            if(actor.role!=="admin" || path==="/api/admin/role" ||
-               (path==="/api/admin/access" && body.active!==false))
-                return json({ok:false,error:"owner_required"},403,true);
-        }
-        if(path==="/api/admin/access")return await setMemberAccess(context,body,env);
-        if (path === "/api/admin/list") return await listMembers(context, body.cursor ?? 0, env);
-        if (path === "/api/admin/role") return await changeMemberRole(context, body.targetId, body.role, env);
-    } catch {
-        console.warn("OILA_ADMIN: request_failed");
-        return json({ ok: false, error: "unavailable" }, 503, true);
-    }
-    return json({ ok: false, error: "not_found" }, 404, true);
-}
-
-// Registration phase: self profile only, in verified test groups.
-// Synthetic profiles, test photos and artificial telephone values only.
-const SELF_COLUMNS = "created_by,chat_id,telegram_user_id,person_id,surname,first_name,patronymic,gender,birth_date,status,photo_path";
-const SELF_FIELDS = ["surname", "first_name", "patronymic", "gender", "birth_date"];
-
-function cleanPersonName(value, optional = false) {
-    if (optional && (value === null || value === undefined || value === "")) return null;
-    if (typeof value !== "string" || value.length > 160) throw new Error("invalid_name");
-    const name = value.normalize("NFC").trim().replace(/ +/g, " ");
-    if (optional && name === "") return null;
-    if (!name || name.length > 100 || !/^[\p{L}\p{M}][\p{L}\p{M} .’‘ʻʼ'\-]*$/u.test(name)) {
-        throw new Error("invalid_name");
-    }
-    return name;
-}
-
-function isTestPersonName(name) {
-    // Explicit fictitious marker, accepted in Latin and Cyrillic.
-    return /^(?:sinov|test|синов|тест)/iu.test(name);
-}
-
-function validBirthDate(value) {
-    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
-    const date = new Date(value + "T00:00:00.000Z");
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
-    const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
-    return value <= today;
-}
-
-function checkedTestProfile(person) {
-    if (!person || typeof person !== "object" || Array.isArray(person) ||
-        Object.keys(person).some(key => !SELF_FIELDS.includes(key))) {
-        return { error: "invalid_profile" };
-    }
-    let surname, first_name, patronymic;
-    try {
-        surname = cleanPersonName(person.surname);
-        first_name = cleanPersonName(person.first_name);
-        patronymic = cleanPersonName(person.patronymic, true);
-    } catch {
-        return { error: "invalid_name" };
-    }
-    if (!isTestPersonName(surname) || !isTestPersonName(first_name) ||
-        (patronymic && !isTestPersonName(patronymic))) {
-        return { error: "test_data_only" };
-    }
-    if (!["male", "female"].includes(person.gender) || !validBirthDate(person.birth_date)) {
-        return { error: "invalid_profile" };
-    }
-    return { value: { surname, first_name, patronymic, gender: person.gender, birth_date: person.birth_date } };
-}
-
-function validOwnProfile(row, context) {
-    return row && Number(row.chat_id) === context.chatId &&
-        Number(row.telegram_user_id) === context.actorId &&
-        typeof row.person_id === "string" &&
-        typeof row.surname === "string" && typeof row.first_name === "string" &&
-        (row.patronymic === null || typeof row.patronymic === "string") &&
-        ["male", "female"].includes(row.gender) &&
-        typeof row.birth_date === "string" &&
-        (row.photo_path === null || typeof row.photo_path === "string") &&
-        ["alive", "deceased"].includes(row.status);
-}
-
-function ownProfileResponse(row) {
-    if (!row) return null;
-    return { surname: row.surname, first_name: row.first_name, patronymic: row.patronymic,
-        gender: row.gender, birth_date: row.birth_date, status: row.status,
-        has_photo: typeof row.photo_path === "string" && !!row.photo_path };
-}
-
-async function readOwnProfile(context, env) {
-    const query = "?select=" + SELF_COLUMNS + "&" +
-        membershipFilter(context.chatId, context.actorId) + "&limit=2";
-    const res = await db(env, query, {}, "oila_people");
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length > 1 ||
-        (rows.length && !validOwnProfile(rows[0], context))) throw new Error("invalid_profile_response");
-    return rows[0] || null;
-}
-
-// Group visibility is stored with the phone. During testing accept only these
-// deliberately artificial values, never a user's actual telephone number.
-const TEST_PHONE = /^\+99800000000[0-9]$/;
-const PRIVATE_PHONE_COLUMNS = "chat_id,person_id,phone,show_phone_to_group";
-
-function checkedTestPhone(value) {
-    if (value === null) return { value: null };
-    if (typeof value !== "string" || value.length > 40) return { error: "invalid_phone" };
-    const trimmed = value.trim();
-    if (!trimmed) return { value: null };
-    if (!/^[+0-9 ()-]+$/.test(trimmed)) return { error: "invalid_phone" };
-    const normalized = trimmed.replace(/[ ()-]/g, "");
-    if (!TEST_PHONE.test(normalized)) return { error: "test_phone_only" };
-    return { value: normalized };
-}
-
-function privatePhoneFilter(context, profile) {
-    // Never accept a person's UUID, group, or role from the request body.
-    // A private row must belong to the profile of this signed Telegram user
-    // in the verified group, even when the caller is its owner or admin.
-    if (!validOwnProfile(profile, context) || !UUID.test(profile.person_id) ||
-        !isStoredTestProfile(profile)) throw new Error("invalid_private_profile");
-    return "chat_id=eq." + context.chatId + "&person_id=eq." +
-        encodeURIComponent(profile.person_id);
-}
-
-function validPrivateIdentity(row, context, profile) {
-    return row && Number(row.chat_id) === context.chatId &&
-        row.person_id === profile.person_id;
-}
-
-async function withPhoneDeadline(task) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-        return await task(controller.signal);
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-async function readOwnPhone(context, profile, env) {
-    const empty = {phone:null, show_phone_to_group:true};
-    if (!profile) return empty;
-    const filter = privatePhoneFilter(context, profile);
-    return await withPhoneDeadline(async signal => {
-        const res = await db(env, "?select=" + PRIVATE_PHONE_COLUMNS + "&" +
-            filter + "&limit=2", { signal }, "oila_people_private");
-        const rows = await res.json();
-        if (!Array.isArray(rows) || rows.length > 1 ||
-            (rows.length && !validPrivateIdentity(rows[0], context, profile))) {
-            throw new Error("invalid_private_response");
-        }
-        if (!rows.length) return empty;
-        const {phone, show_phone_to_group} = rows[0];
-        if (typeof show_phone_to_group !== "boolean" ||
-            (phone !== null && (typeof phone !== "string" || !TEST_PHONE.test(phone)))) {
-            throw new Error("invalid_private_response");
-        }
-        return {phone, show_phone_to_group};
-    });
-}
-
-async function saveOwnPhone(context, profile, {phone, show_phone_to_group}, env) {
-    const filter = privatePhoneFilter(context, profile);
-    if (profile.status !== "alive" || typeof show_phone_to_group !== "boolean" ||
-        (phone !== null && (typeof phone !== "string" || !TEST_PHONE.test(phone)))) {
-        throw new Error("invalid_private_update");
-    }
-    return await withPhoneDeadline(async signal => {
-        // Keep the visibility preference even if the number is cleared.
-        // The composite primary key allows one phone row per verified
-        // person and group. Both IDs are derived on the server.
-        const res = await db(env, "?select=" + PRIVATE_PHONE_COLUMNS +
-            "&on_conflict=chat_id,person_id", {
-            method: "POST",
-            signal,
-            headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-            body: JSON.stringify({ chat_id: context.chatId, person_id: profile.person_id, phone, show_phone_to_group })
-        }, "oila_people_private");
-        const rows = await res.json();
-        if (!Array.isArray(rows) || rows.length !== 1 ||
-            !validPrivateIdentity(rows[0], context, profile) || rows[0].phone !== phone ||
-            rows[0].show_phone_to_group !== show_phone_to_group) {
-            throw new Error("invalid_private_response");
-        }
-        return {phone, show_phone_to_group};
-    });
-}
-
-async function saveOwnProfile(context, profile, env, phoneUpdate) {
-    const previous = await readOwnProfile(context, env);
-    if (previous && previous.status !== "alive") {
-        return json({ ok: false, error: "profile_not_editable" }, 409, true);
-    }
-    let res;
-    if (previous) {
-        // Only the signed caller's own living profile in this signed group.
-        // Never modify created_by, Telegram identity, status or photo path.
-        const query = "?select=" + SELF_COLUMNS + "&" +
-            membershipFilter(context.chatId, context.actorId) + "&status=eq.alive";
-        res = await db(env, query, {
-            method: "PATCH", headers: { Prefer: "return=representation" },
-            body: JSON.stringify(profile)
-        }, "oila_people");
-    } else {
-        // UNIQUE(chat_id, telegram_user_id) prevents duplicate self profiles.
-        // Ignore concurrent insert conflicts instead of overwriting a profile.
-        const query = "?select=" + SELF_COLUMNS + "&on_conflict=chat_id,telegram_user_id";
-        res = await db(env, query, {
-            method: "POST",
-            headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
-            body: JSON.stringify({
-                chat_id: context.chatId, telegram_user_id: context.actorId,
-                created_by: context.actorId, status: "alive", ...profile
-            })
-        }, "oila_people");
-    }
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length !== 1 || !validOwnProfile(rows[0], context)) {
-        return json({ ok: false, error: "profile_conflict" }, 409, true);
-    }
-    console.info("OILA_PROFILE: " + (previous ? "updated" : "created"));
-    const result = { ok: true, profile: ownProfileResponse(rows[0]) };
-    // Older clients omit phoneUpdate and cannot overwrite the private field.
-    if (phoneUpdate !== undefined) {
+    async function confirmChange(text) {
+        const tg = window.Telegram?.WebApp;
         try {
-            Object.assign(result, await saveOwnPhone(context, rows[0], phoneUpdate, env));
+            if (tg?.showConfirm && tg?.isVersionAtLeast?.("6.2")) {
+                return await new Promise(resolve => tg.showConfirm(text, resolve));
+            }
+        } catch { /* Fall back if native confirmation is unavailable. */ }
+        try {
+            return window.confirm(text);
         } catch {
-            // The profile is already committed. A private write can fail or
-            // time out after committing; report only an unconfirmed result.
-            result.phone_error = "unavailable";
-            console.warn("OILA_PHONE: save_unconfirmed");
-        }
-    }
-    return json(result, 200, true);
-}
-
-// Private, compressed test photographs. Original images are never uploaded.
-// JPEG headers and framing are checked here; the client performs the actual
-// image decode, crop, resizing and re-encoding.
-const PHOTO_SIZE = 320;
-const MAX_PHOTO_BYTES = 80 * 1024;
-const MAX_PHOTO_BASE64 = Math.ceil(MAX_PHOTO_BYTES / 3) * 4;
-const PHOTO_PREFIX = "data:image/jpeg;base64,";
-const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-
-async function readBoundedBytes(message, limit) {
-    const declared = Number(message.headers.get("Content-Length"));
-    if (declared > limit) throw new Error("body_too_large");
-    if (!message.body) return new Uint8Array();
-    const reader = message.body.getReader();
-    const chunks = [];
-    let total = 0;
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            total += value.byteLength;
-            if (total > limit) {
-                await reader.cancel().catch(() => {});
-                throw new Error("body_too_large");
-            }
-            chunks.push(value);
-        }
-    } finally {
-        reader.releaseLock();
-    }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-    }
-    return bytes;
-}
-
-function validPhotoJpeg(bytes) {
-    const n = bytes.length;
-    if (n < 32 || n > MAX_PHOTO_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 ||
-        bytes[n - 2] !== 0xff || bytes[n - 1] !== 0xd9) return false;
-    let offset = 2, frame = false, scans = 0, inScan = false;
-    const read16 = i => bytes[i] * 256 + bytes[i + 1];
-    const starts = (i, end, value) => i + value.length <= end &&
-        Array.from(value).every((c, j) => bytes[i + j] === c.charCodeAt(0));
-    while (offset < n) {
-        if (inScan) {
-            // Skip entropy-coded data, stuffed 0xff bytes and restart markers.
-            while (offset < n && bytes[offset] !== 0xff) offset++;
-            if (offset >= n) return false;
-            let next = offset + 1;
-            while (next < n && bytes[next] === 0xff) next++;
-            if (next >= n) return false;
-            const marker = bytes[next];
-            if (marker === 0 || (marker >= 0xd0 && marker <= 0xd7)) {
-                offset = next + 1;
-                continue;
-            }
-            inScan = false;
-        }
-        if (bytes[offset++] !== 0xff) return false;
-        while (offset < n && bytes[offset] === 0xff) offset++;
-        if (offset >= n) return false;
-        const marker = bytes[offset++];
-        if (marker === 0xd9) return offset === n && frame && scans > 0;
-        if (offset + 2 > n) return false;
-        const length = read16(offset);
-        const start = offset + 2, end = offset + length;
-        if (length < 2 || end > n - 2) return false;
-        if (marker === 0xc0 || marker === 0xc2) {
-            if (frame || length < 11 || bytes[start] !== 8 ||
-                read16(start + 1) !== PHOTO_SIZE || read16(start + 3) !== PHOTO_SIZE) return false;
-            const components = bytes[start + 5];
-            if (![1, 3].includes(components) || length !== 8 + 3 * components) return false;
-            frame = true;
-        } else if (marker === 0xda) {
-            if (!frame || length < 8 || length !== 6 + 2 * bytes[start]) return false;
-            scans++;
-            inScan = true;
-        } else if (marker === 0xe0) {
-            // Standard JFIF header, without an embedded thumbnail.
-            if (length !== 16 || !starts(start, end, "JFIF\0") ||
-                bytes[end - 2] !== 0 || bytes[end - 1] !== 0) return false;
-        } else if (marker === 0xe2) {
-            // Some browser encoders include a color profile.
-            if (!starts(start, end, "ICC_PROFILE\0")) return false;
-        } else if (marker === 0xee) {
-            if (length !== 14 || !starts(start, end, "Adobe")) return false;
-        } else if (![0xdb, 0xc4, 0xdd].includes(marker)) {
-            // Reject EXIF/GPS, comments, extra metadata, and unsupported frames.
             return false;
         }
-        offset = end;
     }
-    return false;
-}
 
-function decodePhoto(value) {
-    if (typeof value !== "string" || !value.startsWith(PHOTO_PREFIX) ||
-        value.length > PHOTO_PREFIX.length + MAX_PHOTO_BASE64) return null;
-    const encoded = value.slice(PHOTO_PREFIX.length);
-    if (!encoded || encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
-    try {
-        const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-        return validPhotoJpeg(bytes) ? bytes : null;
-    } catch {
-        return null;
-    }
-}
-
-function encodePhoto(bytes) {
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 8192) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    }
-    return PHOTO_PREFIX + btoa(binary);
-}
-
-function ownPhotoPrefix(context, row) {
-    if (!validOwnProfile(row, context) || !UUID.test(row.person_id)) {
-        throw new Error("invalid_photo_profile");
-    }
-    return "test/" + context.chatId + "/" + row.person_id + "/";
-}
-
-function isOwnPhotoPath(path, context, row) {
-    const prefix = ownPhotoPrefix(context, row);
-    if (typeof path !== "string" || !path.startsWith(prefix)) return false;
-    const file = path.slice(prefix.length);
-    return file.endsWith(".jpg") && UUID.test(file.slice(0, -4));
-}
-
-function isStoredTestProfile(row) {
-    return row && !checkedTestProfile(Object.fromEntries(SELF_FIELDS.map(key => [key, row[key]]))).error;
-}
-
-async function photoStorage(env, path, options = {}) {
-    const base = (env.SUPABASE_URL || "").replace(/\/+$/, "");
-    if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base) || !env.SUPABASE_SECRET_KEY) {
-        throw new Error("storage_configuration");
-    }
-    const response = await fetch(base + "/storage/v1/" + path, {
-        ...options,
-        redirect: "error",
-        headers: { apikey: env.SUPABASE_SECRET_KEY, ...(options.headers || {}) }
-    });
-    if (!response.ok) throw new Error("storage_request_failed");
-    return response;
-}
-
-function encodedPhotoPath(path) {
-    return path.split("/").map(encodeURIComponent).join("/");
-}
-
-async function removeStoredPhoto(path,env) {
-    try {
-        await photoStorage(env, "object/oila-people", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prefixes: [path] })
-        });
-        return true;
-    } catch {
-        // Never expose a path or a photograph in logs. Failed cleanup needs
-        // later reconciliation rather than deleting an uncertain live object.
-        console.warn("OILA_PHOTO: cleanup_failed");
-        return false;
-    }
-}
-
-// A photo is read only from the already verified caller's profile row.
-// Reuse the row for a combined profile read instead of querying it twice.
-async function readOwnPhotoData(row, context, env) {
-    if (!row || row.photo_path === null) return null;
-    if (!isStoredTestProfile(row) || !isOwnPhotoPath(row.photo_path, context, row)) {
-        throw new Error("photo_access_denied");
-    }
-    return readCheckedJpeg(row.photo_path,env);
-}
-
-async function readCheckedJpeg(path,env) {
-    // A slow or unavailable photo must not indefinitely delay the profile.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    try {
-        const res = await photoStorage(env, "object/authenticated/oila-people/" +
-            encodedPhotoPath(path), { method: "GET", signal: controller.signal });
-        const bytes = await readBoundedBytes(res, MAX_PHOTO_BYTES);
-        if (!validPhotoJpeg(bytes)) throw new Error("invalid_stored_photo");
-        return encodePhoto(bytes);
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-async function getOwnPhoto(context, env) {
-    const row = await readOwnProfile(context, env);
-    try {
-        return json({ ok: true, photo: await readOwnPhotoData(row, context, env) }, 200, true);
-    } catch (error) {
-        if (error?.message === "photo_access_denied") {
-            return json({ ok: false, error: "access_denied" }, 403, true);
+    function renderAdminPanel() {
+        const anchor = document.getElementById("interface-language")?.closest(".panel");
+        const existing = document.getElementById("oila-admin-panel");
+        if (!anchor || state !== 2 || !["owner","admin"].includes(verifiedGroup?.role)) {
+            existing?.remove();
+            return;
         }
-        throw error;
-    }
-}
+        // The existing app rebuilds settings when the language changes.
+        // Never rebuild on our own child mutations.
+        const lang = document.documentElement.lang || "uz";
+        if (existing?.dataset.lang === lang) return;
+        existing?.remove();
+        const labels = adminText[lang] || adminText.uz;
+        const access=accessText[lang]||accessText.uz;
+        const owner=verifiedGroup.role==="owner";
+        const roles = groupLabels[lang] || groupLabels.uz;
+        const panel = node("section", "", "panel");
+        panel.id = "oila-admin-panel";
+        panel.dataset.lang = lang;
+        panel.setAttribute("data-no-translate", "");
+        const heading = node("h2", "👥 " + labels[0]);
+        const desc = node("p", labels[1]);
+        const status = node("p");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        const list = node("div");
+        Object.assign(list.style, { display: "grid", gap: "10px", margin: "12px 0" });
+        let entries = [];
+        let cursor = null;
+        let busy = false;
+        const refresh = makeButton(labels[2], () => load(false));
+        const more = makeButton(labels[10], () => load(true), false);
+        more.hidden = true;
+        panel.append(heading, desc, refresh, status, list, more);
+        anchor.insertAdjacentElement("afterend", panel);
 
-async function saveOwnPhoto(context, body, env) {
-    const bytes = decodePhoto(body.photo);
-    if (!bytes) return json({ ok: false, error: "invalid_photo" }, 400, true);
-    const row = await readOwnProfile(context, env);
-    if (!row || row.status !== "alive" || !isStoredTestProfile(row)) {
-        return json({ ok: false, error: "profile_not_editable" }, 409, true);
-    }
-    const previous = row.photo_path;
-    if (previous !== null && !isOwnPhotoPath(previous, context, row)) {
-        throw new Error("invalid_previous_photo_path");
-    }
-    const filter=membershipFilter(context.chatId,context.actorId)+"&status=eq.alive";
-    return storeProfilePhoto(context,row,bytes,filter,env);
-}
-
-async function readPhotoRow(context,id,env) {
-    const rows=await (await db(env,"?select="+SELF_COLUMNS+"&chat_id=eq."+context.chatId+
-        "&person_id=eq."+id+"&limit=2",{},"oila_people")).json();
-    if(!Array.isArray(rows)||rows.length!==1||Number(rows[0].chat_id)!==context.chatId||
-        rows[0].person_id!==id) throw Error("invalid_photo_record");
-    return rows[0];
-}
-
-async function saveKinPhoto(context,body,env) {
-    const id=body.person_id;
-    const fail=(error,status=400)=>json({ok:false,error},status,true);
-    if(!relativeUuid(id)) return fail("invalid_person");
-    const bytes=decodePhoto(body.photo);
-    if(!bytes) return fail("invalid_photo");
-    const res=await listRelatives(context,"all",null,env,id);
-    if(!res.ok)return res;
-    const person=(await res.json()).relatives.find(p=>p.person_id===id);
-    if(!person?.can_edit || person.linked!==false)return fail("access_denied",403);
-    const [row,pending]=await Promise.all([readPhotoRow(context,id,env),
-        db(env,"?select=target_person_id&chat_id=eq."+context.chatId+"&target_person_id=eq."+id+
-            "&status=eq.pending&limit=1",{},"oila_profile_claims").then(r=>r.json())]);
-    if(!Array.isArray(pending)||pending.length)return fail("claim_pending",409);
-    if(row.telegram_user_id!==null || Number(row.created_by)!==context.actorId ||
-        !isStoredTestProfile(row) || row.status!==person.status)return fail("access_denied",403);
-    const filter="chat_id=eq."+context.chatId+"&created_by=eq."+context.actorId+
-        "&telegram_user_id=is.null&status=eq."+row.status;
-    return storeProfilePhoto(context,row,bytes,filter,env);
-}
-
-async function storeProfilePhoto(context,row,bytes,filter,env) {
-    const previous=row.photo_path;
-    const prefix="test/"+context.chatId+"/"+row.person_id+"/";
-    if(!relativeUuid(row.person_id) || Number(row.chat_id)!==context.chatId ||
-        (previous!==null && (typeof previous!=="string" || !previous.startsWith(prefix) ||
-         !previous.endsWith(".jpg") || !relativeUuid(previous.slice(prefix.length,-4)))))
-        throw Error("invalid_photo_path");
-    const path=prefix+crypto.randomUUID()+".jpg";
-    try {
-        await photoStorage(env, "object/oila-people/" + encodedPhotoPath(path), {
-            method: "POST",
-            headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=0", "x-upsert": "false" },
-            body: bytes
-        });
-    } catch {
-        // No profile update has occurred; this newly generated path is safe to
-        // clean up even if the upload's response was lost.
-        await removeStoredPhoto(path,env);
-        throw new Error("photo_upload_failed");
-    }
-
-    let stored = false;
-    try {
-        // Compare-and-swap prevents a simultaneous edit from replacing
-        // another request's successful photograph.
-        const query = "?select=" + SELF_COLUMNS + "&" +
-            filter + "&person_id=eq." + encodeURIComponent(row.person_id) + "&photo_path=" +
-            (previous === null ? "is.null" : "eq." + encodeURIComponent(previous));
-        const res = await db(env, query, {
-            method: "PATCH",
-            headers: { Prefer: "return=representation" },
-            body: JSON.stringify({ photo_path: path })
-        }, "oila_people");
-        const rows = await res.json();
-        stored = Array.isArray(rows) && rows.length === 1 &&
-            Number(rows[0].chat_id)===context.chatId && rows[0].person_id === row.person_id &&
-            rows[0].photo_path === path;
-    } catch {
-        // A network failure may occur after the database committed the update.
-        // Re-read before deciding whether a new object may safely be deleted.
-    }
-    if (!stored) {
-        let current;
-        try {
-            current = await readPhotoRow(context,row.person_id,env);
-        } catch {
-            console.warn("OILA_PHOTO: reconciliation_required");
-            return json({ ok: false, error: "unavailable" }, 503, true);
-        }
-        if (current?.person_id === row.person_id && current.photo_path === path) {
-            stored = true;
-        } else {
-            await removeStoredPhoto(path,env);
-            return json({ ok: false, error: "photo_conflict" }, 409, true);
-        }
-    }
-
-    // Only delete the old file after the database points at the new one.
-    const cleaned = previous === null || await removeStoredPhoto(previous,env);
-    console.info("OILA_PHOTO: saved");
-    return json({ ok: true, has_photo: true, ...(cleaned ? {} : { cleanup_pending: true }) }, 200, true);
-}
-
-async function profileApi(identity, body, path, env) {
-    const started = Date.now();
-    const result = await checkGroupContext(identity, env);
-    if (!result.context) return json({ ok: false, error: result.group_error || "group_required" },
-        result.group_error === "unavailable" ? 503 : 403, true);
-    const context = result.context;
-    try {
-        const member = await enrollTestMember(context, env);
-        if (!member.is_active && context.member.status !== "creator") {
-            return json({ ok: false, error: "member_inactive" }, 403, true);
-        }
-        if (path === "/api/profile/get") {
-            const row = await readOwnProfile(context, env);
-            const result = { ok: true, profile: ownProfileResponse(row) };
-            // Separate opt-ins preserve the old clients' response shape.
-            // Both reads run concurrently after group AND profile verification.
-            // Never expose private fields in a generic profile response.
-            const privateReads = [];
-            if (body.includePhoto === true) {
-                privateReads.push((async () => {
+        function draw() {
+            list.replaceChildren();
+            for (const entry of entries) {
+                const card = node("div");
+                Object.assign(card.style, {
+                    padding: "12px", border: "1px solid var(--border, #dce8f0)",
+                    borderRadius: "10px", background: "var(--background, #edf5fa)"
+                });
+                const name = node("strong", entry.name || ("ID: " + entry.id));
+                name.style.overflowWrap = "anywhere";
+                const role = node("p", roles[entry.role === "admin" ? 6 : 5] +
+                    (entry.active===false?" · ❄️ "+access[2]:entry.eligible ? "" : " · " + labels[11]));
+                Object.assign(role.style, { margin: "6px 0 10px", fontSize: "14px" });
+                const targetRole = entry.role === "admin" ? "member" : "admin";
+                const button = makeButton(labels[targetRole === "admin" ? 5 : 6], async () => {
+                    if (busy || !panel.isConnected || !await confirmChange(labels[7])) return;
+                    if (busy || !panel.isConnected) return;
+                    busy = true;
+                    status.textContent = labels[3];
+                    draw();
                     try {
-                        result.photo = await readOwnPhotoData(row, context, env);
+                        await adminRequest("/api/admin/role", { targetId: entry.id, role: targetRole });
+                        entry.role = targetRole;
+                        status.textContent = labels[8];
+                        status.style.color = "#227345";
                     } catch {
-                        result.photo = null;
-                        result.photo_error = "unavailable";
-                        console.warn("OILA_PHOTO: combined_read_failed");
+                        status.textContent = labels[9];
+                        status.style.color = "#a23b24";
+                    } finally {
+                        busy = false;
+                        if (panel.isConnected) draw();
                     }
-                })());
-            }
-            if (body.includePhone === true) {
-                privateReads.push((async () => {
-                    try {
-                        Object.assign(result, await readOwnPhone(context, row, env));
-                    } catch {
-                        result.phone_error = "unavailable";
-                        // Do not include the telephone number or IDs in logs.
-                        console.warn("OILA_PHONE: load_failed");
-                    }
-                })());
-            }
-            await Promise.all(privateReads);
-            console.info("OILA_PERF: profile_load_ms=" + (Date.now() - started));
-            return json(result, 200, true);
-        }
-        if (path === "/api/profile/photo/get") return await getOwnPhoto(context, env);
-        if (path === "/api/profile/photo/save") return await saveOwnPhoto(context, body, env);
-        if (path === "/api/profile/save") {
-            const checked = checkedTestProfile(body.person);
-            if (checked.error) return json({ ok: false, error: checked.error }, 400, true);
-            let phoneUpdate;
-            if (Object.hasOwn(body,"show_phone_to_group") &&
-                (!Object.hasOwn(body,"phone") || typeof body.show_phone_to_group !== "boolean"))
-                return json({ok:false,error:"invalid_visibility"},400,true);
-            if (Object.hasOwn(body, "phone")) {
-                const checkedPhone = checkedTestPhone(body.phone);
-                if (checkedPhone.error) return json({ ok: false, error: checkedPhone.error }, 400, true);
-                // Older forms promised privacy. Only the new form can enable sharing.
-                phoneUpdate = {phone:checkedPhone.value, show_phone_to_group:body.show_phone_to_group === true};
-            }
-            return await saveOwnProfile(context, checked.value, env, phoneUpdate);
-        }
-    } catch {
-        console.warn("OILA_PROFILE: request_failed");
-        return json({ ok: false, error: "unavailable" }, 503, true);
-    }
-    return json({ ok: false, error: "not_found" }, 404, true);
-}
-
-// Fictional, unlinked relatives. A confirmed member may add a relative
-// of their own living profile only. Existing Telegram accounts are not
-// linked by either endpoint; consent requests will be a separate phase.
-const RELATIVE_PAGE_SIZE = 12;
-const FAMILY_RELATIONS = [
-    "father", "mother", "older_brother", "younger_brother",
-    "older_sister", "younger_sister", "husband", "wife", "son", "daughter"
-];
-const EXTENDED_RELATIONS = [
-    "grandfather", "grandmother", "paternal_uncle", "paternal_aunt",
-    "maternal_uncle", "maternal_aunt", "niece_nephew", "cousin",
-    "sister_spouse", "father_in_law", "mother_in_law"
-];
-const MALE_RELATIONS = ["father", "older_brother", "younger_brother", "husband",
-    "son", "grandfather", "paternal_uncle", "maternal_uncle", "father_in_law"];
-const FEMALE_RELATIONS = ["mother", "older_sister", "younger_sister", "wife",
-    "daughter", "grandmother", "paternal_aunt", "maternal_aunt", "mother_in_law"];
-const RELATIVE_FIELDS = [...SELF_FIELDS, "relationship_type", "status", "death_date"];
-const RELATION_COLUMNS = "chat_id,person_id,related_person_id,relationship_type,created_by";
-const RELATIVE_COLUMNS = "chat_id,person_id,telegram_user_id,created_by,surname,first_name,patronymic,gender,birth_date,status,death_date,photo_path";
-
-function relativeUuid(value) {
-    return typeof value === "string" && UUID.test(value) && value === value.toLowerCase();
-}
-
-function checkedRelationship(value) {
-    if (typeof value !== "string" || value.length > 160) return null;
-    const normalized = value.normalize("NFC").trim();
-    if (FAMILY_RELATIONS.includes(normalized) || EXTENDED_RELATIONS.includes(normalized)) return normalized;
-    if (!normalized.startsWith("custom:")) return null;
-    const label = normalized.slice(7).trim();
-    // Store text, not HTML or a formatted display label. The complete
-    // canonical relation must match the SQL function's 80-character cap.
-    if (!label || Array.from(label).length > 73 ||
-        /[\p{Cc}\p{Cf}<>]/u.test(label) || !/[\p{L}]/u.test(label)) return null;
-    return "custom:" + label;
-}
-
-function relationshipGender(type, gender) {
-    return !(MALE_RELATIONS.includes(type) && gender !== "male") &&
-        !(FEMALE_RELATIONS.includes(type) && gender !== "female");
-}
-
-function checkedRelative(person) {
-    if (!person || typeof person !== "object" || Array.isArray(person) ||
-        Object.keys(person).some(key => !RELATIVE_FIELDS.includes(key))) {
-        return { error: "invalid_relative" };
-    }
-    const profile = checkedTestProfile(Object.fromEntries(SELF_FIELDS.map(key => [key, person[key]])));
-    if (profile.error) return profile;
-    const type = checkedRelationship(person.relationship_type);
-    if (!type) return { error: "invalid_relationship" };
-    if (!relationshipGender(type, profile.value.gender)) return { error: "relationship_gender_mismatch" };
-    const status = person.status;
-    const death_date = person.death_date === "" || person.death_date == null ? null : person.death_date;
-    if (!["alive", "deceased"].includes(status) ||
-        (status === "alive" && death_date !== null) ||
-        (death_date !== null && (!validBirthDate(death_date) || death_date < profile.value.birth_date))) {
-        return { error: "invalid_relative" };
-    }
-    return { value: { ...profile.value, relationship_type: type, status, death_date } };
-}
-
-async function addRelative(context, requestId, relative, env) {
-    // Only the operation's new UUID comes from the client. Both group
-    // and actor identities come from the verified Telegram context.
-    const base = (env.SUPABASE_URL || "").replace(/\/+$/, "");
-    if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base) || !env.SUPABASE_SECRET_KEY) {
-        throw new Error("database_configuration");
-    }
-    const res = await fetch(base + "/rest/v1/rpc/oila_add_test_relative_v1", {
-        method: "POST",
-        redirect: "error",
-        headers: { apikey: env.SUPABASE_SECRET_KEY, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-            p_chat_id: context.chatId,
-            p_actor_id: context.actorId,
-            p_new_person_id: requestId,
-            p_surname: relative.surname,
-            p_first_name: relative.first_name,
-            p_patronymic: relative.patronymic,
-            p_gender: relative.gender,
-            p_birth_date: relative.birth_date,
-            p_relationship_type: relative.relationship_type,
-            p_status: relative.status,
-            p_death_date: relative.death_date
-        })
-    });
-    const result = await res.json();
-    if (!res.ok) {
-        // Map only known database errors. Do not send diagnostics, IDs or
-        // database details (which may include row contents) to the browser.
-        if (result?.code === "42501" && result?.message === "relative_access_denied") {
-            return json({ ok: false, error: "access_denied" }, 403, true);
-        }
-        if (result?.code === "22023" && result?.message === "self_profile_required") {
-            return json({ ok: false, error: "self_profile_required" }, 409, true);
-        }
-        if (result?.code === "22023" && ["invalid_relative", "invalid_relationship",
-            "relationship_gender_mismatch"].includes(result?.message)) {
-            return json({ ok: false, error: result.message }, 400, true);
-        }
-        if (result?.code === "23505") return json({ ok: false, error: "relative_conflict" }, 409, true);
-        throw new Error("relative_rpc_failed");
-    }
-    if (result !== requestId) throw new Error("invalid_relative_rpc_response");
-    console.info("OILA_RELATIVE: saved");
-    return json({ ok: true, person_id: requestId }, 200, true);
-}
-
-function relativeInScope(type, scope) {
-    return scope === "all" || (scope === "family" ? FAMILY_RELATIONS.includes(type) :
-        !FAMILY_RELATIONS.includes(type));
-}
-
-function validRelativeLink(row, context, self, scope, cursor) {
-    return row && Number(row.chat_id) === context.chatId &&
-        row.person_id === self.person_id && Number(row.created_by) === context.actorId &&
-        relativeUuid(row.related_person_id) && row.related_person_id !== self.person_id &&
-        (!cursor || row.related_person_id > cursor) &&
-        typeof row.relationship_type === "string" &&
-        checkedRelationship(row.relationship_type) === row.relationship_type &&
-        relativeInScope(row.relationship_type, scope);
-}
-
-function validRelativeRecord(row, context, link) {
-    if (!row || Number(row.chat_id) !== context.chatId || (row.telegram_user_id !== null && !isUserId(Number(row.telegram_user_id))) ||
-        Number(row.created_by) !== context.actorId || row.person_id !== link.related_person_id) return false;
-    const checked = checkedRelative({
-        surname: row.surname, first_name: row.first_name, patronymic: row.patronymic,
-        gender: row.gender, birth_date: row.birth_date, status: row.status,
-        death_date: row.death_date, relationship_type: link.relationship_type
-    });
-    return !checked.error;
-}
-
-// The add RPC creates a fresh target and one incoming edge. Claiming it
-// preserves created_by. Resolve that edge only for its verified new owner.
-function inverseKin(type, gender) {
-    if (!["male","female"].includes(gender)) return null;
-    const male = gender === "male";
-    switch(type) {
-        case "father": case "mother": return male ? "son" : "daughter";
-        case "son": case "daughter": return male ? "father" : "mother";
-        case "older_brother": case "older_sister": return male ? "younger_brother" : "younger_sister";
-        case "younger_brother": case "younger_sister": return male ? "older_brother" : "older_sister";
-        case "wife": case "husband": return male ? "husband" : "wife";
-        case "maternal_uncle": case "maternal_aunt":
-        case "paternal_uncle": case "paternal_aunt": return "niece_nephew";
-        default: return null;
-    }
-}
-
-// Fetch the matching relative and only their shared phone in the relationship query.
-async function kinRows(env,query,reverse,joined) {
-    if (joined) {
-        const key = reverse ? "person_id" : "related_person_id";
-        const fk = "oila_relationships_chat_id_"+key+"_fkey";
-        query = query.replace("?select="+RELATION_COLUMNS, "?select="+RELATION_COLUMNS+
-            ",kin:oila_people!"+fk+"("+RELATIVE_COLUMNS+
-            ",contact:oila_people_private("+PRIVATE_PHONE_COLUMNS+"))")+
-            "&kin.contact.show_phone_to_group=eq.true&kin.contact.phone=not.is.null";
-    }
-    return (await db(env,query,{},"oila_relationships")).json();
-}
-
-function publicKinCard(row,relationship_type,joined,photos) {
-    // Keep the storage key inside this request. The list gets one boolean.
-    const prefix="test/"+row.chat_id+"/"+row.person_id+"/";
-    const path=row.photo_path;
-    const has_photo=typeof path==="string" && path.startsWith(prefix) &&
-        path.endsWith(".jpg") && relativeUuid(path.slice(prefix.length,-4));
-    if(has_photo) photos?.set(row.person_id,path);
-    const card = {has_photo,linked:row.telegram_user_id!==null,person_id:row.person_id,
-        surname:row.surname,first_name:row.first_name,patronymic:row.patronymic,
-        gender:row.gender,birth_date:row.birth_date,status:row.status,
-        death_date:row.death_date,relationship_type};
-    if (joined && card.linked && card.status==="alive") {
-        const c=Array.isArray(row.contact) ? (row.contact.length===1 ? row.contact[0] : null) : row.contact;
-        if (c && c.show_phone_to_group===true && c.person_id===row.person_id &&
-            Number(c.chat_id)===Number(row.chat_id) && typeof c.phone==="string" &&
-            TEST_PHONE.test(c.phone)) card.phone=c.phone;
-    }
-    return card;
-}
-
-async function incomingKin(context,self,scope,cursor,env,joined,photos) {
-    const creator = Number(self.created_by);
-    if (!isUserId(creator) || creator === context.actorId) return null;
-    const filter = "&chat_id=eq." + context.chatId + "&created_by=eq." + creator;
-    const query = "?select=" + RELATION_COLUMNS + filter + "&related_person_id=eq." + self.person_id +
-        (cursor ? "&person_id=gt." + cursor : "") + "&limit=2";
-    const rows = await kinRows(env,query,true,joined);
-    if (!Array.isArray(rows) || rows.length>1) throw Error("ambiguous_incoming");
-    if (!rows.length) return null;
-    const edge = rows[0];
-    if (Number(edge.chat_id)!==context.chatId || Number(edge.created_by)!==creator ||
-        edge.related_person_id!==self.person_id || !relativeUuid(edge.person_id) ||
-        edge.person_id===self.person_id || (cursor && edge.person_id<=cursor) ||
-        typeof edge.relationship_type!=="string" || checkedRelationship(edge.relationship_type)!==edge.relationship_type)
-        throw Error("invalid_incoming");
-    const sample = inverseKin(edge.relationship_type,"male");
-    if (!sample || !relativeInScope(sample,scope)) return null;
-    // A source can itself be a claimed profile. Verify its current account,
-    // not the creator of that source. Never select private columns.
-    const q = "?select="+RELATIVE_COLUMNS+"&chat_id=eq."+context.chatId+
-        "&person_id=eq."+edge.person_id+"&telegram_user_id=eq."+creator+"&limit=2";
-    const sources = joined ? [edge.kin] : await (await db(env,q,{},"oila_people")).json();
-    if (!Array.isArray(sources) || sources.length!==1) throw Error("missing_source");
-    const source=sources[0];
-    const type=inverseKin(edge.relationship_type,source.gender);
-    if (source.person_id!==edge.person_id || Number(source.chat_id)!==context.chatId ||
-        Number(source.telegram_user_id)!==creator || !type || !isStoredTestProfile(source) ||
-        checkedRelative({...Object.fromEntries(SELF_FIELDS.map(k=>[k,source[k]])),
-            status:source.status,death_date:source.death_date,relationship_type:type}).error)
-        throw Error("invalid_source");
-    return publicKinCard(source,type,joined,photos);
-}
-
-// Only called after live Telegram membership and group checks.
-async function sharedContacts(context, env, ids = null, cursor = null) {
-    const limit = ids ? ids.length : RELATIVE_PAGE_SIZE + 1;
-    if (!limit) return [];
-    if (ids && !ids.every(relativeUuid)) throw Error("bad_contact_ids");
-    const query = "?select=" + PRIVATE_PHONE_COLUMNS +
-        ",oila_people!inner(chat_id,person_id,surname,first_name,telegram_user_id,status)" +
-        "&chat_id=eq." + context.chatId + "&show_phone_to_group=eq.true&phone=not.is.null" +
-        "&oila_people.status=eq.alive&oila_people.telegram_user_id=not.is.null" +
-        (ids ? "&person_id=in.(" + ids.join(",") + ")" : "") +
-        (cursor ? "&person_id=gt." + cursor : "") + "&order=person_id.asc&limit=" + limit;
-    const rows = await withPhoneDeadline(async signal =>
-        (await db(env, query, {signal}, "oila_people_private")).json());
-    if (!Array.isArray(rows) || rows.length > limit) throw Error("invalid_contacts");
-    return rows.map(row => {
-        const p = row.oila_people;
-        if (!relativeUuid(row.person_id) || (ids && !ids.includes(row.person_id)) ||
-            Number(row.chat_id) !== context.chatId || row.show_phone_to_group !== true ||
-            typeof row.phone !== "string" || !TEST_PHONE.test(row.phone) ||
-            !p || p.person_id !== row.person_id || Number(p.chat_id) !== context.chatId ||
-            !isUserId(Number(p.telegram_user_id)) || p.status !== "alive" ||
-            typeof p.surname !== "string" || typeof p.first_name !== "string" ||
-            !isTestPersonName(p.surname) || !isTestPersonName(p.first_name)) throw Error("invalid_contact");
-        return {person_id:p.person_id, surname:p.surname, first_name:p.first_name, phone:row.phone};
-    });
-}
-
-async function attachPhones(context, cards, env) {
-    const targets = cards.filter(c => c.linked && c.status === "alive");
-    try {
-        const contacts = await sharedContacts(context,env,targets.map(c => c.person_id));
-        const phones = new Map(contacts.map(c => [c.person_id,c.phone]));
-        for (const c of targets) if (phones.has(c.person_id)) c.phone = phones.get(c.person_id);
-    } catch {
-        console.warn("OILA_PHONE: contacts_unavailable");
-    }
-}
-
-// Reuse both relationship checks, even when the client supplies a UUID directly.
-async function relativeCard(context, id, env) {
-    if (!relativeUuid(id)) return json({ok:false,error:"invalid_person"},400,true);
-    const photos=new Map();
-    const started=Date.now();
-    const response = await listRelatives(context,"all",null,env,id,photos);
-    if (!response.ok) return response;
-    const page = await response.json();
-    const person = page.relatives.find(r=>r.person_id===id);
-    if (!person) return json({ok:false,error:"not_found"},404,true);
-    const result = {ok:true,person,photo:null};
-    const lookup=Date.now()-started;
-    if ((person.linked || person.can_edit===true) && person.has_photo && photos.has(id)) {
-        try {
-            result.photo=await readCheckedJpeg(photos.get(id),env);
-        } catch {
-            result.photo_error="unavailable";
-        }
-    }
-    console.info("OILA_PERF: card_lookup_ms="+lookup+" photo_ms="+(Date.now()-started-lookup));
-    return json(result,200,true);
-}
-
-async function listRelatives(context, scope, cursor, env, target=null, photos=null) {
-    const self = await readOwnProfile(context, env);
-    if (!self) {
-        return json({ ok: true, relatives: [], nextCursor: null, self_required: true, can_add: false }, 200, true);
-    }
-    if (!relativeUuid(self.person_id) || !isStoredTestProfile(self)) {
-        return json({ ok: false, error: "access_denied" }, 403, true);
-    }
-    const started=Date.now();
-    let joined=true;
-    try {
-        try {
-            return await loadKinPage(context,scope,cursor,env,target,self,true,photos);
-        } catch {
-            joined=false;
-            photos?.clear();
-            return await loadKinPage(context,scope,cursor,env,target,self,false,photos);
-        }
-    } finally {
-        console.info("OILA_PERF: kin_ms="+(Date.now()-started)+" joined="+joined);
-    }
-}
-
-async function loadKinPage(context,scope,cursor,env,target,self,joined,photos) {
-    // Links originate at the verified caller's own profile, and for this
-    // test phase retain direct relatives created by the caller after linking.
-    // All reads are scoped by group, actor and the server-derived source.
-    const relationFilter = scope === "all" ? "" : "&relationship_type=" +
-        (scope === "family" ? "in." : "not.in.") + "(" + FAMILY_RELATIONS.join(",") + ")";
-    const query = "?select=" + RELATION_COLUMNS + "&chat_id=eq." + context.chatId +
-        "&person_id=eq." + self.person_id + "&created_by=eq." + context.actorId +
-        relationFilter + (target ? "&related_person_id=eq."+target : "") + (cursor ? "&related_person_id=gt." + cursor : "") +
-        "&order=related_person_id.asc&limit=" + (RELATIVE_PAGE_SIZE + 1);
-    const [links,reverse] = await Promise.all([kinRows(env,query,false,joined),
-        incomingKin(context,self,scope,cursor,env,joined,photos)]);
-    const incoming = !target || reverse?.person_id===target ? reverse : null;
-    if (!Array.isArray(links) || links.length > RELATIVE_PAGE_SIZE + 1 ||
-        links.some((link, i) => (target && link.related_person_id!==target) || !validRelativeLink(link, context, self, scope, cursor) ||
-            (i > 0 && links[i - 1].related_person_id >= link.related_person_id))) {
-        throw new Error("invalid_relative_links");
-    }
-    const page = links.slice(0, RELATIVE_PAGE_SIZE);
-    if (!page.length) {
-        if (!joined && incoming) await attachPhones(context,[incoming],env);
-        return json({ ok: true, relatives: incoming ? [incoming] : [], nextCursor: null,
-            self_required: false, can_add: self.status === "alive" }, 200, true);
-    }
-    const ids = page.map(link => link.related_person_id);
-    const peopleQuery = "?select=" + RELATIVE_COLUMNS + "&chat_id=eq." + context.chatId +
-        "&created_by=eq." + context.actorId + "&person_id=in.(" + ids.join(",") + ")&limit=" + RELATIVE_PAGE_SIZE;
-    const rows = joined ? page.map(link=>link.kin) :
-        await (await db(env, peopleQuery, {}, "oila_people")).json();
-    if (!Array.isArray(rows) || rows.length !== ids.length) throw new Error("invalid_relative_records");
-    const index = new Map(rows.map(row => [row?.person_id, row]));
-    if (index.size !== ids.length) throw new Error("invalid_relative_records");
-    const relatives = page.map(link => {
-        const row = index.get(link.related_person_id);
-        if (!validRelativeRecord(row, context, link)) throw new Error("invalid_relative_record");
-        return {...publicKinCard(row,link.relationship_type,joined,photos),
-            can_edit:row.telegram_user_id===null && self.status==="alive"};
-    });
-    if (incoming && !index.has(incoming.person_id)) relatives.push(incoming);
-    relatives.sort((a,b)=>a.person_id < b.person_id ? -1 : a.person_id > b.person_id ? 1 : 0);
-    const more = links.length > RELATIVE_PAGE_SIZE || relatives.length > RELATIVE_PAGE_SIZE;
-    const visible = relatives.slice(0,RELATIVE_PAGE_SIZE);
-    if (!joined) await attachPhones(context,visible,env);
-    return json({
-        ok: true, relatives:visible,
-        nextCursor: more ? visible.at(-1).person_id : null,
-        self_required: false, can_add: self.status === "alive"
-    }, 200, true);
-}
-
-async function editKin(context,body,env) {
-    const id=body.person_id;
-    const fail=(error,status=400)=>json({ok:false,error},status,true);
-    if(!relativeUuid(id)) return fail("invalid_person");
-    // Resolve the caller's own direct edge again. Reverse links and linked
-    // profiles never receive edit rights, even for a group administrator.
-    const res=await listRelatives(context,"all",null,env,id);
-    if(!res.ok) return res;
-    const current=(await res.json()).relatives.find(p=>p.person_id===id);
-    if(!current || current.linked!==false || current.can_edit!==true)
-        return fail("access_denied",403);
-    const fields=["surname","first_name","patronymic","birth_date"];
-    if(current.status==="deceased") fields.push("death_date");
-    const input=body.changes;
-    if(!input || typeof input!=="object" || Array.isArray(input) ||
-        Object.keys(input).length!==fields.length || !fields.every(k=>Object.hasOwn(input,k)))
-        return fail("invalid_relative");
-    const before=body.before;
-    if(!before || fields.some(k=>before[k]!==current[k])) return fail("profile_conflict",409);
-    const checked=checkedRelative({...input,gender:current.gender,status:current.status,
-        relationship_type:current.relationship_type});
-    if(checked.error) return fail(checked.error);
-    const patch=Object.fromEntries(fields.map(k=>[k,checked.value[k]]));
-    const pending=await (await db(env,"?select=target_person_id&chat_id=eq."+context.chatId+
-        "&target_person_id=eq."+id+"&status=eq.pending&limit=1",{},"oila_profile_claims")).json();
-    if(!Array.isArray(pending)) throw Error("invalid_claims");
-    if(pending.length) return fail("claim_pending",409);
-    // Compare at write time as well, including the Telegram link. A claim
-    // approved during the edit cannot be overwritten by the original author.
-    const query="?select="+RELATIVE_COLUMNS+"&chat_id=eq."+context.chatId+
-        "&person_id=eq."+id+"&created_by=eq."+context.actorId+"&telegram_user_id=is.null"+
-        "&status=eq."+current.status+"&gender=eq."+current.gender+
-        fields.map(k=>"&"+k+"="+(current[k]===null?"is.null":"eq."+encodeURIComponent(current[k]))).join("");
-    const rows=await (await db(env,query,{method:"PATCH",headers:{Prefer:"return=representation"},
-        body:JSON.stringify(patch)},"oila_people")).json();
-    if(!Array.isArray(rows) || rows.length!==1) return fail("profile_conflict",409);
-    const row=rows[0];
-    if(row.telegram_user_id!==null || !validRelativeRecord(row,context,
-        {related_person_id:id,relationship_type:current.relationship_type}) ||
-        fields.some(k=>row[k]!==patch[k])) throw Error("edit_unconfirmed");
-    return json({ok:true,person:{...publicKinCard(row,current.relationship_type,false),can_edit:true}},200,true);
-}
-
-async function relativeApi(identity, body, path, env) {
-    const checked = await checkGroupContext(identity, env, true);
-    if (!checked.context) return json({ ok: false, error: checked.group_error || "group_required" },
-        checked.group_error === "unavailable" ? 503 : 403, true);
-    const context = checked.context;
-    try {
-        const member = checked.membership ?? await enrollTestMember(context, env);
-        // All regular members, administrators and owners can add their own
-        // relatives, but the membership must be active for this phase.
-        if (!member.is_active) return json({ ok: false, error: "member_inactive" }, 403, true);
-        if (path === "/api/relatives/add") {
-            if (!relativeUuid(body.requestId)) return json({ ok: false, error: "invalid_request_id" }, 400, true);
-            const relative = checkedRelative(body.relative);
-            if (relative.error) return json({ ok: false, error: relative.error }, 400, true);
-            return await addRelative(context, body.requestId, relative.value, env);
-        }
-        if (path === "/api/relatives/photo/save") return await saveKinPhoto(context,body,env);
-        if (path === "/api/relatives/edit") return await editKin(context,body,env);
-        if (path === "/api/relatives/card") return await relativeCard(context,body.person_id,env);
-        if (path === "/api/relatives/contacts") {
-            const cursor = body.cursor ?? null;
-            if (cursor !== null && !relativeUuid(cursor)) return json({ok:false,error:"invalid_cursor"},400,true);
-            const rows = await sharedContacts(context,env,null,cursor);
-            const contacts = rows.slice(0,RELATIVE_PAGE_SIZE);
-            return json({ok:true,contacts,nextCursor:rows.length > contacts.length ? contacts.at(-1).person_id : null},200,true);
-        }
-        if (path === "/api/relatives/list") {
-            const scope = body.scope ?? "all";
-            const cursor = body.cursor ?? null;
-            if (!["all", "family", "extended"].includes(scope) ||
-                (cursor !== null && !relativeUuid(cursor))) {
-                return json({ ok: false, error: "invalid_cursor" }, 400, true);
-            }
-            return await listRelatives(context, scope, cursor, env);
-        }
-    } catch {
-        console.warn("OILA_RELATIVE: request_failed");
-        return json({ ok: false, error: "unavailable" }, 503, true);
-    }
-    return json({ ok: false, error: "not_found" }, 404, true);
-}
-
-const CLAIM_ROUTES = ["/api/claims/recover","/api/claims/search", "/api/claims/submit", "/api/claims/mine",
-    "/api/claims/review", "/api/claims/decide"];
-const claimError = (error, status = 400) => json({ ok: false, error }, status, true);
-const claimOk = result => json({ ok: true, ...result }, 200, true);
-
-async function claimRows(ctx, filter, limit, env) {
-    const response = await db(env, "?select=chat_id,request_id,requester_telegram_user_id,target_person_id,status,created_at,recovery_from" +
-        "&chat_id=eq." + ctx.chatId + filter + "&limit=" + limit, {}, "oila_profile_claims");
-    const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length > limit || rows.some(r =>
-        Number(r.chat_id) !== ctx.chatId || !relativeUuid(r.request_id) || !relativeUuid(r.target_person_id) ||
-        (r.recovery_from!==null && !isUserId(Number(r.recovery_from))) || !isUserId(Number(r.requester_telegram_user_id)) || !["pending","approved","rejected","cancelled"].includes(r.status)
-        || !Number.isFinite(Date.parse(r.created_at)))) throw Error("invalid_claim_rows");
-    return rows;
-}
-
-async function claimRpc(ctx, args, env, decision = false, recovery=false) {
-    const base = (env.SUPABASE_URL || "").replace(/\/+$/, "");
-    if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base) || !env.SUPABASE_SECRET_KEY) throw Error("config");
-    const name = recovery ? "oila_test_recovery_v1" : decision ? "oila_decide_test_profile_claim_v1" : "oila_submit_test_profile_claim_v1";
-    const response = await fetch(base + "/rest/v1/rpc/" + name, {
-        method:"POST", redirect:"error", headers:{apikey:env.SUPABASE_SECRET_KEY,"Content-Type":"application/json"},
-        body:JSON.stringify({...args,p_chat_id:ctx.chatId,p_actor_id:ctx.actorId})
-    });
-    const result = await response.json();
-    if (!response.ok) {
-        if (["claim_access_denied","claim_requester_inactive"].includes(result?.message))
-            return claimError(result.message,403);
-        if (["pending_claim_exists","claim_self_profile_exists","claim_target_unavailable",
-            "claim_unavailable","claim_already_decided"].includes(result?.message)) return claimError(result.message,409);
-        throw Error("claim_rpc_failed");
-    }
-    if (!relativeUuid(result?.request_id) || (decision ?
-        result.request_id !== (recovery?args.p_request:args.p_request_id) || result.status !== (recovery?args.p_action:args.p_decision) :
-        !["pending","approved"].includes(result.status))) throw Error("invalid_claim_result");
-    return claimOk({requestId:result.request_id,status:result.status});
-}
-
-async function liveClaimUser(ctx, id, env) {
-    const m = await telegram(env,"getChatMember",{chat_id:ctx.chatId,user_id:id});
-    if (m?.user?.id !== id || m.user.is_bot !== false || !isMember(m)) return null;
-    return m.user;
-}
-
-async function claimApi(identity, body, path, env) {
-    const verified = await checkGroupContext(identity,env);
-    if (!verified.context) return claimError(verified.group_error || "group_required",
-        verified.group_error === "unavailable" ? 503 : 403);
-    const ctx = verified.context;
-    try {
-        const member = await enrollTestMember(ctx,env);
-        if (!member.is_active) return claimError("member_inactive",403);
-        const owner = ctx.member.status === "creator";
-        const reviewer = owner || member.role === "admin";
-        const actor = ctx.actorId;
-        if (path === "/api/claims/search" || path === "/api/claims/recover") {
-            // Never offer a group directory. Match an exact fictional name and DOB.
-            let surname, first;
-            try { surname = cleanPersonName(body.surname); first = cleanPersonName(body.first_name); }
-            catch { return claimError("invalid_name"); }
-            if (!isTestPersonName(surname) || !isTestPersonName(first)) return claimError("test_data_only");
-            if (!validBirthDate(body.birth_date)) return claimError("invalid_date");
-            if(path==="/api/claims/recover"){
-                if(owner)return claimError("access_denied",403);
-                return await claimRpc(ctx,{p_action:"submit",p_surname:surname,p_first:first,p_birth:body.birth_date},env,false,true);
-            }
-            if (await readOwnProfile(ctx,env)) return claimError("claim_self_profile_exists",409);
-            const query = "?select=person_id,chat_id,surname,first_name,birth_date,telegram_user_id,status" +
-                "&chat_id=eq." + ctx.chatId + "&surname=eq." + encodeURIComponent(surname) +
-                "&first_name=eq." + encodeURIComponent(first) + "&birth_date=eq." + body.birth_date +
-                "&status=eq.alive&telegram_user_id=is.null&limit=2";
-            const rows = await (await db(env,query,{},"oila_people")).json();
-            if (!Array.isArray(rows) || rows.length > 2 || rows.some(r => !relativeUuid(r.person_id) ||
-                Number(r.chat_id)!==ctx.chatId || r.telegram_user_id!==null || r.status!=="alive" ||
-                r.surname!==surname || r.first_name!==first || r.birth_date!==body.birth_date)) throw Error("invalid_target");
-            if (rows.length > 1) return claimError("claim_ambiguous",409);
-            return claimOk({targetId:rows[0]?.person_id || null});
-        }
-        if (path === "/api/claims/submit") {
-            if (!relativeUuid(body.targetId)) return claimError("invalid_target");
-            return await claimRpc(ctx,{p_target_person_id:body.targetId},env);
-        }
-        if (path === "/api/claims/mine") {
-            const rows = await claimRows(ctx,"&requester_telegram_user_id=eq." + actor +
-                "&order=created_at.desc,request_id.desc",1,env);
-            const r = rows[0];
-            if (r && Number(r.requester_telegram_user_id)!==actor) throw Error("invalid_actor");
-            return claimOk({canReview:reviewer,claim:r ? {requestId:r.request_id,status:r.status,createdAt:r.created_at,recovery:r.recovery_from!==null}:null});
-        }
-        if (path === "/api/claims/review") {
-            if (!reviewer) return claimError("access_denied",403);
-            const cursor = body.cursor ?? null;
-            if (cursor!==null && !relativeUuid(cursor)) return claimError("invalid_cursor");
-            const rows = await claimRows(ctx,(owner?"":"&recovery_from=is.null")+"&status=eq.pending&order=request_id.asc" +
-                (cursor ? "&request_id=gt."+cursor : ""),9,env);
-            if (rows.some(r=>r.status!=="pending" || (!owner && r.recovery_from!==null))) throw Error("invalid_queue");
-            const page = rows.slice(0,8);
-            const claims = await Promise.all(page.map(async r=>{
-                const id = Number(r.requester_telegram_user_id);
-                const q = "?select=person_id,chat_id,surname,first_name,birth_date,telegram_user_id,status" +
-                    "&chat_id=eq."+ctx.chatId+"&person_id=eq."+r.target_person_id+
-                    "&telegram_user_id="+(r.recovery_from===null?"is.null":"eq."+Number(r.recovery_from))+"&status=eq.alive&limit=1";
-                const [targets,user] = await Promise.all([
-                    db(env,q,{},"oila_people").then(res=>res.json()),liveClaimUser(ctx,id,env).catch(()=>null)]);
-                const t = targets[0];
-                const available = t && t.person_id===r.target_person_id && Number(t.chat_id)===ctx.chatId &&
-                    (r.recovery_from===null?t.telegram_user_id===null:Number(t.telegram_user_id)===Number(r.recovery_from)) && t.status==="alive" && validBirthDate(t.birth_date) &&
-                    typeof t.surname==="string" && typeof t.first_name==="string" &&
-                    isTestPersonName(t.surname) && isTestPersonName(t.first_name);
-                return {requestId:r.request_id,createdAt:r.created_at,own:id===actor,
-                    requesterId:id,requesterName:user ? [user.first_name,user.last_name].filter(Boolean).join(" ").slice(0,140):"",
-                    target:available ? {surname:t.surname,first_name:t.first_name,birth_date:t.birth_date}:null,
-                    recoveryFrom:r.recovery_from===null?null:Number(r.recovery_from),
-                    canApprove:!!available && !!user && id!==actor && (r.recovery_from===null ||
-                        (owner && Date.now()-Date.parse(r.created_at)<86400000))};
-            }));
-            return claimOk({claims,nextCursor:rows.length>8?page.at(-1).request_id:null});
-        }
-        if (path === "/api/claims/decide") {
-            const {decision,requestId} = body;
-            if (!relativeUuid(requestId) || !["approved","rejected","cancelled"].includes(decision))
-                return claimError("invalid_claim");
-            const cancel = decision==="cancelled";
-            if (!cancel && !reviewer) return claimError("access_denied",403);
-            const [r] = await claimRows(ctx,"&request_id=eq."+requestId+
-                (cancel?"&requester_telegram_user_id=eq."+actor:""),1,env);
-            if (!r || r.request_id!==requestId) return claimError("claim_unavailable",409);
-            const id = Number(r.requester_telegram_user_id);
-            if (cancel !== (id===actor)) return claimError("access_denied",403);
-            const approving = decision==="approved";
-            if(r.recovery_from!==null){
-                if(!cancel && !owner)return claimError("access_denied",403);
-                const old=Number(r.recovery_from);
-                if(approving){
-                    if(body.confirmRecovery!==true || body.oldId!==old || body.newId!==id)
-                        return claimError("claim_unavailable",409);
-                    const [requester,reviewerLive]=await Promise.all([
-                        liveClaimUser(ctx,id,env),telegram(env,"getChatMember",{chat_id:ctx.chatId,user_id:actor})
-                    ]);
-                    if(!requester || reviewerLive?.status!=="creator" || reviewerLive.user?.id!==actor)
-                        return claimError("access_denied",403);
+                }, targetRole === "admin");
+                button.disabled = busy || (targetRole === "admin" && !entry.eligible);
+                card.append(name,node("div","ID "+entry.id),role);
+                if(owner && (entry.active!==false || entry.role==="admin"))card.append(button);
+                if(entry.joined===true && typeof entry.active==="boolean" && (owner || entry.active)){
+                    const active=!entry.active;
+                    const caption=access[active?1:0];
+                    const toggle=makeButton((active?"🔓 ":"❄️ ")+caption,async()=>{
+                        if(busy||!panel.isConnected)return;
+                        const prompt=caption+"?\n"+entry.name+" · ID "+entry.id+
+                            (active?"\n"+access[3]:"");
+                        if(!await confirmChange(prompt)||busy||!panel.isConnected||!entries.includes(entry))return;
+                        busy=true;
+                        status.textContent=labels[3];
+                        draw();
+                        try{
+                            const result=await adminRequest("/api/admin/access",{targetId:entry.id,active});
+                            if(result.active!==active)throw Error();
+                            entry.active=entry.eligible=active;
+                            status.textContent=labels[8];
+                            status.style.color="#227345";
+                        }catch{
+                            status.textContent=labels[9];
+                            status.style.color="#a23b24";
+                        }finally{
+                            busy=false;
+                            if(panel.isConnected)draw();
+                        }
+                    },false);
+                    toggle.disabled=busy;
+                    Object.assign(toggle.style,{width:"100%",marginTop:"10px",minHeight:"48px"});
+                    card.append(toggle);
                 }
-                return await claimRpc(ctx,{p_action:decision,p_request:requestId,p_old:old,p_new:id,
-                    p_live_owner:owner,p_live_new:approving},env,true,true);
+                list.append(card);
             }
-            if(body.confirmRecovery===true)return claimError("claim_unavailable",409);
-            if (approving && !(await liveClaimUser(ctx,id,env))) return claimError("claim_requester_inactive",403);
-            return await claimRpc(ctx,{p_request_id:requestId,p_decision:decision,p_actor_is_live_owner:owner,
-                p_checked_requester_id:id,p_requester_is_live_member:approving},env,true);
-        }
-        return claimError("not_found",404);
-    } catch {
-        console.warn("OILA_CLAIM: request_failed");
-        return claimError("unavailable",503);
-    }
-}
-
-function openingKeyboard(buttonUrl) {
-    return { inline_keyboard: [[{ text: "📂 Oçiş", url: buttonUrl }]] };
-}
-
-function groupReply(chatId, text, buttonUrl = null) {
-    return json({
-        method: "sendMessage",
-        chat_id: chatId,
-        text,
-        disable_notification: true,
-        ...(buttonUrl ? { reply_markup: openingKeyboard(buttonUrl) } : {})
-    });
-}
-
-const GROUP_WELCOME = "🌳 Oila sinov guruhiga xuş kelibsiz!\n\nIlovani oçiş uçun tugmani bosing.";
-const PIN_PERMISSION_HINT = "📌 Tugmani mahkamlaş uçun botga xabarlarni mahkamlaş huquqini bering. Söng /oila buyruğini qayta yuboring.";
-
-function isOpeningPin(pinned, chatId, url, env) {
-    // Never reuse a different bot's or a user's message, or a different group link.
-    const button = pinned?.reply_markup?.inline_keyboard?.[0]?.[0];
-    return pinned?.chat?.id === chatId &&
-        pinned?.from?.id === botId(env) &&
-        pinned?.text === GROUP_WELCOME &&
-        Number.isSafeInteger(pinned.message_id) && pinned.message_id > 0 &&
-        button?.url === url && button?.text === "📂 Oçiş";
-}
-
-async function publishGroupOpening(chat, bot, link, env) {
-    const chatId = chat.id;
-    const buttonUrl = "https://t.me/islomovlarbot?startapp=" + link;
-
-    // getChat reports the latest pinned message. Avoid posting another identical
-    // opening button if that message is ours and already pinned.
-    if (isOpeningPin(chat.pinned_message, chatId, buttonUrl, env)) {
-        console.info("OILA_GROUP: already_pinned");
-        return groupReply(chatId, "📌 Oila ilovasini oçiş tugmasi allaqaçon mahkamlangan.");
-    }
-
-    // An activated group can still use the app if the bot cannot pin messages.
-    if (bot.can_pin_messages !== true) {
-        console.warn("OILA_GROUP: pin_permission_missing");
-        return groupReply(chatId, GROUP_WELCOME + "\n\n" + PIN_PERMISSION_HINT, buttonUrl);
-    }
-
-    // Use sendMessage directly: a webhook reply cannot give us its message_id.
-    const sent = await telegram(env, "sendMessage", {
-        chat_id: chatId,
-        text: GROUP_WELCOME,
-        reply_markup: openingKeyboard(buttonUrl),
-        disable_notification: true
-    });
-    if (sent?.chat?.id !== chatId || !Number.isSafeInteger(sent?.message_id) || sent.message_id <= 0) {
-        throw new Error("opening_message_response");
-    }
-
-    try {
-        const pinned = await telegram(env, "pinChatMessage", {
-            chat_id: chatId,
-            message_id: sent.message_id,
-            disable_notification: true
-        });
-        if (pinned !== true) throw new Error("pin_response");
-        console.info("OILA_GROUP: pinned");
-        return new Response("OK");
-    } catch {
-        // The opening button has already been sent; do not send another copy.
-        // Do not unpin other messages or roll back the activated group.
-        console.warn("OILA_GROUP: pin_failed");
-        return groupReply(chatId, "⚠️ Oila tugmasi yuborildi, lekin xabar mahkamlanmadi. Bot huquqlarini tekşiring yoki xabarni qölda mahkamlang.");
-    }
-}
-
-async function welcomeNewMembers(message, env) {
-    const chat = message.chat;
-    const members = message.new_chat_members;
-    if (!isGroupId(chat.id) || !isTestTitle(chat.title) ||
-        !members.some(user => user?.is_bot === false && Number.isSafeInteger(user.id) && user.id > 0) ||
-        !Number.isSafeInteger(message.date) || Math.abs(Date.now()/1000 - message.date) >= 300) {
-        return new Response("OK");
-    }
-    try {
-        const row = await getGroupRow(chat.id, env);
-        if (Number(row?.chat_id) !== chat.id || row?.is_active !== true) return new Response("OK");
-        const bot = await telegram(env, "getChatMember", {chat_id: chat.id, user_id: botId(env)});
-        if (bot?.status !== "administrator") return new Response("OK");
-        const link = await createGroupLink(chat.id, env);
-        // A single service message may contain several people. Leave the pin untouched.
-        return groupReply(chat.id, "🌳 Guruhimizga xuş kelibsiz!\n\nOila ilovasini oçiş uçun quyidagi tugmani bosing.",
-            "https://t.me/islomovlarbot?startapp=" + link);
-    } catch {
-        console.warn("OILA_GROUP: welcome_failed");
-        return new Response("Retry", {status: 503});
-    }
-}
-
-async function activateTestGroup(message, env) {
-    const chatId = message.chat.id;
-    if (!isGroupId(chatId)) return new Response("OK");
-    if (!isTestTitle(message.chat.title)) {
-        return groupReply(chatId, "Hozirça faqat Oila TEST nomli sinov guruhlarida işlaymiz.");
-    }
-    const userId = message.from?.id;
-    if (!Number.isSafeInteger(userId) || userId <= 0 || message.from.is_bot || message.sender_chat) {
-        return groupReply(chatId, "Guruh egasi buyruqni öz nomidan yuborişi kerak.");
-    }
-
-    try {
-        const bot = await telegram(env, "getChatMember", {
-            chat_id: chatId, user_id: botId(env)
-        });
-        if (bot?.status !== "administrator") {
-            return groupReply(chatId, "Oila botini guruh administratori qiling.");
-        }
-        const owner = await telegram(env, "getChatMember", { chat_id: chatId, user_id: userId });
-        if (owner?.status !== "creator") {
-            return groupReply(chatId, "Guruhni faqat uning egasi faollastira oladi.");
-        }
-        const chat = await telegram(env, "getChat", { chat_id: chatId });
-        if (chat?.id !== chatId || !["group", "supergroup"].includes(chat.type) || !isTestTitle(chat.title)) {
-            return groupReply(chatId, "Faqat sinov guruhini faollastiriş mumkin.");
+            refresh.disabled = busy;
+            more.disabled = busy;
+            more.hidden = cursor === null;
         }
 
-        // Validate configuration and generate the link before making any database write.
-        const link = await createGroupLink(chatId, env);
-        if (!await ensureTestGroup(chatId, chat.title, env)) {
-            return groupReply(chatId, "Guruh faol emas.");
-        }
-
-        console.info("OILA_GROUP: activated");
-        return await publishGroupOpening(chat, bot, link, env);
-    } catch {
-        console.warn("OILA_GROUP: activation_failed");
-        return groupReply(chatId, "Guruhni faollastirib bölmadi. Keyinroq qayta urinib köring.");
-    }
-}
-
-export default {
-    async fetch(request, env) {
-        const url = new URL(request.url);
-
-        if (request.method === "GET" && url.pathname === "/") {
-            return json({ service: "Oila API", mode: "recovery_test" });
-        }
-
-        if (["/api/auth", "/api/admin/list", "/api/admin/role", "/api/admin/access", "/api/profile/get", "/api/profile/save",
-            "/api/profile/photo/get", "/api/profile/photo/save",
-            "/api/relatives/add", "/api/relatives/list", "/api/relatives/contacts", "/api/relatives/card", "/api/relatives/edit", "/api/relatives/photo/save", ...CLAIM_ROUTES].includes(url.pathname)) {
-            const trusted = request.headers.get("Origin") === APP_ORIGIN;
-            if (!trusted) {
-                rejectAuth("origin_denied");
-                return json({ authenticated: false }, 403);
+        async function load(append) {
+            if (busy || !panel.isConnected) return;
+            if (append && cursor === null) return;
+            busy = true;
+            status.textContent = labels[3];
+            status.style.color = "";
+            draw();
+            try {
+                const data = await adminRequest("/api/admin/list", { cursor: append ? cursor : 0 });
+                if (!Array.isArray(data.members)) throw new Error("invalid_list");
+                const incoming = data.members.filter(x => Number.isSafeInteger(x?.id) && x.id > 0 &&
+                    typeof x.name === "string" && ["member", "admin"].includes(x.role) &&
+                    typeof x.eligible === "boolean");
+                if (!append) entries = [];
+                for (const entry of incoming) {
+                    if (!entries.some(x => x.id === entry.id)) entries.push(entry);
+                }
+                cursor = Number.isSafeInteger(data.nextCursor) && data.nextCursor > 0 ? data.nextCursor : null;
+                status.textContent = entries.length || cursor !== null ? "" : labels[4];
+            } catch {
+                status.textContent = labels[9];
+                status.style.color = "#a23b24";
+            } finally {
+                busy = false;
+                if (panel.isConnected) draw();
             }
+        }
+        load(false);
+    }
 
-            if (request.method === "OPTIONS") {
-                return new Response(null, {
-                    status: 204,
-                    headers: {
-                        "Access-Control-Allow-Origin": APP_ORIGIN,
-                        "Access-Control-Allow-Methods": "POST, OPTIONS",
-                        "Access-Control-Allow-Headers": "Content-Type",
-                        "Access-Control-Max-Age": "300",
-                        "Vary": "Origin"
+    // Self-registration phase. Preserve the existing form and admin UI.
+    // Synthetic profiles and compressed test pictures only; no telephone numbers.
+    const profileText = {
+        uz: ["Sinov rejimi: familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Faqat sinov suratini yuklang.", "Anketa yuklanmoqda…", "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "Sinov ma’lumotlarini kiriting.", "Anketa yuklandi.", "Saqlanmoqda…", "✅ Anketa saqlandi.", "Faqat sinov ma’lumotlarini kiriting.", "Ism, familiya, jins va sanani tekşiring.", "Amal bajarilmadi. Qayta urinib köring.", "Qayta yuklaş", "Anketani tahrirlab bölmaydi.", "Anketa özgargan. Qayta yuklang.", "Surat (ixtiyoriy)", "Surat siqilmoqda…", "Surat saqlanmoqda…", "✅ Anketa va surat saqlandi.", "Anketa saqlandi, surat saqlangani tasdiqlanmadi. Qayta urinib köring.", "Saqlangan surat yuklanmadi. Anketani qayta oçib köring.", "Suratni tayyorlab bölmadi. Boşqa surat tanlang.", "✅ Anketa va surat saqlandi. Eski suratni tozalaş keyinroq tekşiriladi."],
+        ru: ["Тестовый режим: фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Загружайте только тестовое изображение.", "Загрузка анкеты…", "Откройте приложение через кнопку в группе.", "Введите вымышленные данные.", "Анкета загружена.", "Сохранение…", "✅ Анкета сохранена.", "Введите только тестовые данные.", "Проверьте имя, фамилию, пол и дату.", "Не удалось выполнить действие. Попробуйте снова.", "Загрузить повторно", "Анкета недоступна для редактирования.", "Анкета изменилась. Загрузите её заново.", "Фото (необязательно)", "Сжатие фото…", "Сохранение фото…", "✅ Анкета и фото сохранены.", "Анкета сохранена, сохранение фото не подтверждено. Попробуйте снова.", "Не удалось загрузить сохранённое фото. Откройте анкету повторно.", "Не удалось подготовить фото. Выберите другое изображение.", "✅ Анкета и фото сохранены. Удаление старого фото требует проверки."],
+        tr: ["Test modu: soyadı, ad ve (varsa) baba adı Sinov, Test veya Тест ile başlamalıdır. Yalnızca test görseli yükleyin.", "Profil yükleniyor…", "Uygulamayı gruptaki düğmeden açın.", "Test bilgileri girin.", "Profil yüklendi.", "Kaydediliyor…", "✅ Profil kaydedildi.", "Yalnızca test bilgileri girin.", "Adı, soyadı, cinsiyeti ve tarihi kontrol edin.", "İşlem başarısız. Tekrar deneyin.", "Yeniden yükle", "Profil düzenlenemiyor.", "Profil değişti. Yeniden yükleyin.", "Fotoğraf (isteğe bağlı)", "Fotoğraf sıkıştırılıyor…", "Fotoğraf kaydediliyor…", "✅ Profil ve fotoğraf kaydedildi.", "Profil kaydedildi ancak fotoğrafın kaydedildiği doğrulanamadı. Tekrar deneyin.", "Kayıtlı fotoğraf yüklenemedi. Profili yeniden açın.", "Fotoğraf hazırlanamadı. Başka bir görsel seçin.", "✅ Profil ve fotoğraf kaydedildi. Eski fotoğrafın silinmesi kontrol edilmeli."],
+        en: ["Test mode: surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Upload a test image only.", "Loading profile…", "Open the app using the group button.", "Enter fictional test data.", "Profile loaded.", "Saving…", "✅ Profile saved.", "Enter test data only.", "Check the names, gender and date.", "Action failed. Try again.", "Reload profile", "This profile cannot be edited.", "The profile changed. Reload it.", "Photo (optional)", "Compressing photo…", "Saving photo…", "✅ Profile and photo saved.", "Profile saved, but photo saving was not confirmed. Try again.", "Could not load the saved photo. Reopen the profile.", "Could not prepare the photo. Choose another image.", "✅ Profile and photo saved. Old photo cleanup needs checking."],
+        kk: ["Сынақ режимі: тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Тек сынақ суретін жүктеңіз.", "Сауалнама жүктелуде…", "Қолданбаны топтағы түйме арқылы ашыңыз.", "Сынақ деректерін енгізіңіз.", "Сауалнама жүктелді.", "Сақталуда…", "✅ Сауалнама сақталды.", "Тек сынақ деректерін енгізіңіз.", "Аты-жөнін, жынысын және күнін тексеріңіз.", "Әрекет орындалмады. Қайталап көріңіз.", "Қайта жүктеу", "Сауалнаманы өңдеу мүмкін емес.", "Сауалнама өзгерді. Қайта жүктеңіз.", "Сурет (міндетті емес)", "Сурет сығылуда…", "Сурет сақталуда…", "✅ Сауалнама мен сурет сақталды.", "Сауалнама сақталды, суреттің сақталуы расталмады. Қайталап көріңіз.", "Сақталған сурет жүктелмеді. Сауалнаманы қайта ашыңыз.", "Суретті дайындау мүмкін болмады. Басқа суретті таңдаңыз.", "✅ Сауалнама мен сурет сақталды. Ескі суреттің жойылуын тексеру қажет."],
+        az: ["Sınaq rejimi: soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Yalnız sınaq şəkli yükləyin.", "Anket yüklənir…", "Tətbiqi qrupdakı düymə ilə açın.", "Sınaq məlumatlarını daxil edin.", "Anket yükləndi.", "Saxlanılır…", "✅ Anket saxlanıldı.", "Yalnız sınaq məlumatlarını daxil edin.", "Adı, soyadı, cinsi və tarixi yoxlayın.", "Əməliyyat alınmadı. Yenidən cəhd edin.", "Yenidən yüklə", "Anket redaktə edilə bilməz.", "Anket dəyişib. Yenidən yükləyin.", "Şəkil (istəyə bağlı)", "Şəkil sıxılır…", "Şəkil saxlanılır…", "✅ Anket və şəkil saxlanıldı.", "Anket saxlanıldı, lakin şəklin saxlanılması təsdiqlənmədi. Yenidən cəhd edin.", "Saxlanılmış şəkil yüklənmədi. Anketi yenidən açın.", "Şəkli hazırlamaq mümkün olmadı. Başqa şəkil seçin.", "✅ Anket və şəkil saxlanıldı. Köhnə şəklin silinməsi yoxlanılmalıdır."],
+        tg: ["Реҷаи санҷишӣ: насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Танҳо акси санҷиширо бор кунед.", "Саволнома бор мешавад…", "Барномаро бо тугмаи гурӯҳ кушоед.", "Маълумоти санҷиширо ворид кунед.", "Саволнома бор шуд.", "Сабт мешавад…", "✅ Саволнома сабт шуд.", "Танҳо маълумоти санҷиширо ворид кунед.", "Ном, насаб, ҷинс ва санаро санҷед.", "Иҷро нашуд. Аз нав кӯшиш кунед.", "Аз нав бор кардан", "Саволномаро таҳрир кардан мумкин нест.", "Саволнома тағйир ёфт. Аз нав бор кунед.", "Акс (ихтиёрӣ)", "Акс фишурда мешавад…", "Акс сабт мешавад…", "✅ Саволнома ва акс сабт шуданд.", "Саволнома сабт шуд, аммо сабти акс тасдиқ нашуд. Аз нав кӯшиш кунед.", "Акси сабтшуда бор нашуд. Саволномаро аз нав кушоед.", "Акс омода нашуд. Акси дигар интихоб кунед.", "✅ Саволнома ва акс сабт шуданд. Нест кардани акси кӯҳнаро санҷидан лозим аст."]
+    };
+    const sharingLabels = {
+        uz:["Telefon raqamimni guruhga körsatiş","Raqam körinişini «Men» bölimida sozlang.","Saqlaş tugmasini bosing."],
+        ru:["Показывать мой номер группе","Видимость номера можно изменить в разделе «Я».","Нажмите «Сохранить»."],
+        en:["Show my number to the group","Change phone visibility in your profile.","Tap Save."],
+        tr:["Numaramı gruba göster","Numaranızın görünürlüğünü profilinizde ayarlayın.","Kaydet’e dokunun."],
+        kk:["Нөмірімді топқа көрсету","Нөмірдің көрінуін профильде реттеңіз.","Сақтау түймесін басыңыз."],
+        az:["Nömrəmi qrupa göstər","Nömrənin görünməsini profilinizdə tənzimləyin.","Yadda saxla düyməsinə basın."],
+        tg:["Рақамамро ба гурӯҳ нишон диҳед","Намоиши рақамро дар профил танзим кунед.","Тугмаи сабтро пахш кунед."]
+    };
+    const shareText = () => sharingLabels[document.documentElement.lang] || sharingLabels.uz;
+    const phoneText = {
+        uz: ["Telefon raqami (ixtiyoriy)", "Sinov uçun +998000000001 kabi şartli raqam kiriting.", "Faqat +998000000001 kabi sinov raqamini kiriting yoki maydonni böş qoldiring.", "Telefon raqami yuklanmadi. Anketani qayta oçing.", "Telefon raqami saqlanmoqda…", "✅ Telefon raqami saqlandi.", "✅ Telefon raqami öçirildi.", "Telefon raqami saqlangani tasdiqlanmadi. Qayta urinib köring."],
+        ru: ["Телефон (необязательно)", "Для теста введите условный номер, например +998000000001.", "Введите только тестовый номер, например +998000000001, или оставьте поле пустым.", "Не удалось загрузить номер. Откройте анкету повторно.", "Сохранение номера…", "✅ Телефон сохранён.", "✅ Телефон удалён.", "Сохранение телефона не подтверждено. Попробуйте снова."],
+        tr: ["Telefon (isteğe bağlı)", "Test için +998000000001 gibi bir örnek numara girin.", "Yalnızca +998000000001 gibi bir test numarası girin veya alanı boş bırakın.", "Telefon numarası yüklenemedi. Profili yeniden açın.", "Telefon kaydediliyor…", "✅ Telefon kaydedildi.", "✅ Telefon silindi.", "Telefonun kaydedildiği doğrulanamadı. Tekrar deneyin."],
+        en: ["Phone (optional)", "Enter a test value such as +998000000001.", "Use a test number such as +998000000001 or leave the field empty.", "Could not load the phone number. Reopen the profile.", "Saving phone number…", "✅ Phone saved.", "✅ Phone removed.", "Phone saving was not confirmed. Try again."],
+        kk: ["Телефон (міндетті емес)", "Сынақ үшін +998000000001 сияқты шартты нөмірді енгізіңіз.", "Тек +998000000001 сияқты сынақ нөмірін енгізіңіз немесе өрісті бос қалдырыңыз.", "Телефон нөмірі жүктелмеді. Сауалнаманы қайта ашыңыз.", "Телефон нөмірі сақталуда…", "✅ Телефон сақталды.", "✅ Телефон жойылды.", "Телефонның сақталуы расталмады. Қайталап көріңіз."],
+        az: ["Telefon (istəyə bağlı)", "Sınaq üçün +998000000001 kimi şərti nömrə daxil edin.", "Yalnız +998000000001 kimi sınaq nömrəsi daxil edin və ya sahəni boş saxlayın.", "Telefon nömrəsi yüklənmədi. Anketi yenidən açın.", "Telefon nömrəsi saxlanılır…", "✅ Telefon saxlanıldı.", "✅ Telefon silindi.", "Telefonun saxlanılması təsdiqlənmədi. Yenidən cəhd edin."],
+        tg: ["Телефон (ихтиёрӣ)", "Барои санҷиш рақами шартӣ, масалан +998000000001, ворид кунед.", "Танҳо рақами санҷишӣ, масалан +998000000001, ворид кунед ё майдонро холӣ гузоред.", "Рақами телефон бор нашуд. Саволномаро аз нав кушоед.", "Рақами телефон сабт мешавад…", "✅ Телефон сабт шуд.", "✅ Телефон нест карда шуд.", "Сабти телефон тасдиқ нашуд. Аз нав кӯшиш кунед."]
+    };
+
+    const TEST_PHONE = /^\+99800000000[0-9]$/;
+
+    function checkedPhoneInput(value) {
+        if (typeof value !== "string" || value.length > 40) return { error: true };
+        const trimmed = value.trim();
+        if (!trimmed) return { value: null };
+        if (!/^[+0-9 ()-]+$/.test(trimmed)) return { error: true };
+        const normalized = trimmed.replace(/[ ()-]/g, "");
+        return TEST_PHONE.test(normalized) ? { value: normalized } : { error: true };
+    }
+
+    function validLoadedPhone(value) {
+        return value === null || (typeof value === "string" && TEST_PHONE.test(value));
+    }
+
+    const selfForms = new WeakMap();
+
+    const kinPages=new Map();
+    let kinWrites=0;
+    function forgetKinPages(){
+        for(const item of kinPages.values())clearTimeout(item.timer);
+        kinPages.clear();
+    }
+    function firstKinPage(scope){
+        const group=verifiedGroup, launch=window.Telegram?.WebApp?.initData;
+        if(state!==2 || !group || !launch)return Promise.reject(Error("group_required"));
+        const old=kinPages.get(scope);
+        if(old && old.group===group && old.launch===launch &&
+            (old.at===undefined || performance.now()-old.at<15000))return old.promise;
+        const item={group,launch};
+        const drop=()=>{if(kinPages.get(scope)===item)kinPages.delete(scope);};
+        if(!kinWrites && !document.hidden)kinPages.set(scope,item);
+        item.promise=profileRequest("/api/relatives/list",{scope,cursor:null}).then(data=>{
+            if(group!==verifiedGroup || state!==2 || window.Telegram?.WebApp?.initData!==launch)
+                throw Error("group_required");
+            if(!Array.isArray(data.relatives) || data.relatives.length>12 ||
+                !data.relatives.every(r=>relativeEntryValid(r,scope)) ||
+                typeof data.can_add!=="boolean" || typeof data.self_required!=="boolean" ||
+                (data.nextCursor!==null && (typeof data.nextCursor!=="string" ||
+                 !UUID_RELATIVE.test(data.nextCursor))))throw Error("invalid_result");
+            item.at=performance.now();
+            if(kinPages.get(scope)===item)item.timer=setTimeout(drop,15000);
+            return {data,received:item.at};
+        }).catch(error=>{drop();throw error;});
+        return item.promise;
+    }
+    function warmKinPage(scope){
+        if(document.hidden || navigator.connection?.saveData || state!==2 || !verifiedGroup || kinWrites)return;
+        firstKinPage(scope).catch(()=>{});
+    }
+    async function profileRequest(path,payload={}){
+        const writing=["/api/profile/save","/api/profile/photo/save","/api/relatives/add",
+            "/api/relatives/edit","/api/relatives/photo/save","/api/claims/submit","/api/claims/decide"].includes(path);
+        if(writing){kinWrites++;forgetKinPages();}
+        try{return await sendProfileRequest(path,payload);}
+        finally{if(writing){kinWrites--;forgetKinPages();}}
+    }
+    async function sendProfileRequest(path, payload = {}) {
+        const initData = window.Telegram?.WebApp?.initData;
+        if (state !== 2 || !verifiedGroup || !initData) throw new Error("group_required");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
+        try {
+            const response = await fetch(API_BASE + path, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                credentials: "omit", cache: "no-store", redirect: "error",
+                referrerPolicy: "no-referrer", signal: controller.signal,
+                body: JSON.stringify({ initData, ...payload })
+            });
+            if(response.status===401 || response.status===403)forgetKinPages();
+            const result = await response.json();
+            if(response.status===403 && result.error==="member_inactive")accessStopped();
+            if (!response.ok || result.ok !== true) {
+                throw new Error(typeof result.error === "string" ? result.error : "unavailable");
+            }
+            return result;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    const PHOTO_SIZE = 320;
+    const MAX_PHOTO_BYTES = 80 * 1024;
+    const MAX_CROP_BASE64 = 1500000;
+    const PHOTO_PREFIX = "data:image/jpeg;base64,";
+
+    function jpegBytes(data, maxLength) {
+        if (typeof data !== "string" || !data.startsWith(PHOTO_PREFIX) ||
+            data.length > PHOTO_PREFIX.length + maxLength) return null;
+        const base64 = data.slice(PHOTO_PREFIX.length);
+        if (!base64 || base64.length % 4 !== 0 ||
+            !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+        return base64.length * 3 / 4 - (base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0);
+    }
+
+    function loadJpeg(data, maxLength) {
+        if (!jpegBytes(data, maxLength)) throw new Error("invalid_photo");
+        return new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error("invalid_photo"));
+            image.src = data;
+        });
+    }
+
+    async function compressPhoto(crop) {
+        // The existing 512px editor stays untouched. Only its final square
+        // crop is decoded, resized and re-encoded: never upload the original.
+        const image = await loadJpeg(crop, MAX_CROP_BASE64);
+        if (image.naturalWidth !== 512 || image.naturalHeight !== 512) throw new Error("invalid_photo");
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = PHOTO_SIZE;
+        try {
+            const ctx = canvas.getContext("2d", { alpha: false });
+            if (!ctx) throw new Error("invalid_photo");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(image, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+            const maximum = Math.ceil(MAX_PHOTO_BYTES / 3) * 4;
+            for (const quality of [0.75, 0.65, 0.55, 0.45, 0.35, 0.25, 0.15]) {
+                const data = canvas.toDataURL("image/jpeg", quality);
+                const bytes = jpegBytes(data, maximum);
+                if (bytes && bytes <= MAX_PHOTO_BYTES) return data;
+            }
+            throw new Error("invalid_photo");
+        } finally {
+            canvas.width = canvas.height = 0;
+        }
+    }
+
+    function isProfileData(person) {
+        return person && typeof person.surname === "string" &&
+            typeof person.first_name === "string" &&
+            (person.patronymic === null || typeof person.patronymic === "string") &&
+            ["male", "female"].includes(person.gender) &&
+            typeof person.birth_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(person.birth_date) &&
+            ["alive", "deceased"].includes(person.status) && typeof person.has_photo === "boolean";
+    }
+
+    function initSelfForm(form) {
+        const fields = {
+            surname: form.querySelector("#surname"),
+            first_name: form.querySelector("#first-name"),
+            patronymic: form.querySelector("#patronymic"),
+            gender: form.querySelector("#gender"),
+            birth_date: form.querySelector('input[type="date"]')
+        };
+        const saveButton = form.querySelector('button[type="submit"]');
+        if (!saveButton || Object.values(fields).some(input => !input)) return null;
+        const labels = profileText[document.documentElement.lang] || profileText.uz;
+        const hint = node("p", labels[0]);
+        hint.setAttribute("data-no-translate", "");
+        Object.assign(hint.style, {
+            margin: "0 0 14px", padding: "10px 12px", backgroundColor: "#fff0dd",
+            color: "#805622", borderRadius: "9px", fontSize: "14px", lineHeight: "1.5"
+        });
+        form.prepend(hint);
+        // Keep the existing crop editor and the separate optional phone
+        // field. Only the verified self form gets private-phone controls.
+        const photoLabel = form.querySelector(".photo-preview")?.previousElementSibling;
+        const preview = form.querySelector("#photo-preview");
+        const placeholder = form.querySelector("#photo-placeholder");
+        const cropped = form.querySelector("#photo-cropped");
+        const dialog = form.querySelector("#photo-editor");
+        const photoControls = ["photo-file", "photo-camera", "photo-file-button",
+            "photo-camera-button", "crop-save"].map(id => form.querySelector("#" + id));
+        // Fail closed if the deployed base form does not contain its editor.
+        const photoReady = !!(preview && placeholder && cropped && dialog && photoControls.every(Boolean));
+        if (photoLabel) {
+            photoLabel.textContent = labels[13];
+            photoLabel.setAttribute("data-no-translate", "");
+        }
+        const phone = form.querySelector('input[type="tel"]');
+        const phoneLabels = phoneText[document.documentElement.lang] || phoneText.uz;
+        let phoneStatus = null, savedVisible = true;
+        const toggle = node("input");
+        toggle.type = "checkbox";
+        toggle.id = "oila-show-phone";
+        toggle.setAttribute("role","switch");
+        toggle.disabled = true;
+        toggle.checked = true;
+        if (phone) {
+            const label = phone.previousElementSibling;
+            const help = phone.nextElementSibling;
+            phone.id = "oila-private-phone";
+            phone.disabled = true;
+            phone.required = false;
+            phone.autocomplete = "off";
+            phone.inputMode = "tel";
+            phone.maxLength = 40;
+            phone.removeAttribute("placeholder");
+            if (label) {
+                label.textContent = phoneLabels[0];
+                label.setAttribute("for", phone.id);
+                label.setAttribute("data-no-translate", "");
+            }
+            if (help) {
+                help.id = "oila-private-phone-help";
+                help.textContent = phoneLabels[1];
+                help.setAttribute("data-no-translate", "");
+                phone.setAttribute("aria-describedby", help.id);
+            }
+            phoneStatus = node("p");
+            phoneStatus.id = "oila-private-phone-status";
+            phoneStatus.setAttribute("data-no-translate", "");
+            phoneStatus.setAttribute("role", "status");
+            phoneStatus.setAttribute("aria-live", "polite");
+            Object.assign(phoneStatus.style, { margin: "6px 0", lineHeight: "1.4", fontSize: "14px" });
+            phoneStatus.hidden = true;
+            (help || phone).insertAdjacentElement("afterend", phoneStatus);
+            const line = node("label");
+            line.setAttribute("data-no-translate","");
+            line.htmlFor = toggle.id;
+            Object.assign(line.style,{display:"flex",alignItems:"center",justifyContent:"space-between",
+                gap:"12px",minHeight:"54px",fontSize:"17px",fontWeight:"600",cursor:"pointer"});
+            const style = node("style");
+            style.textContent = `
+                #oila-show-phone {appearance:none;-webkit-appearance:none;flex:0 0 58px;
+                  width:58px;height:34px;min-height:0;padding:3px;margin:0;box-sizing:border-box;
+                  background:#64748b;border:0;border-radius:20px;cursor:pointer}
+                #oila-show-phone::before {content:"";display:block;width:28px;height:28px;
+                  border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+                #oila-show-phone:checked {background:#168050}
+                #oila-show-phone:checked::before {transform:translateX(24px)}
+                #oila-show-phone:disabled {opacity:.5}
+                #oila-show-phone:focus-visible {outline:3px solid #195ca1;outline-offset:3px}`;
+            line.append(node("span",shareText()[0]),toggle);
+            phoneStatus.before(style,line);
+            toggle.addEventListener("change",()=>phoneMessage(8));
+            phone.addEventListener("input", () => phoneMessage(null));
+        }
+        for (const name of ["surname", "first_name", "patronymic"]) {
+            fields[name].removeAttribute("placeholder");
+            fields[name].maxLength = 100;
+            fields[name].autocomplete = "off";
+        }
+        fields.birth_date.max = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        const status = node("p");
+        status.id = "oila-profile-status";
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        Object.assign(status.style, { margin: "10px 0 0", lineHeight: "1.5", fontSize: "14px" });
+        const reload = makeButton(labels[10], () => load(), false);
+        reload.setAttribute("data-no-translate", "");
+        reload.hidden = true;
+        saveButton.insertAdjacentElement("afterend", status);
+        status.insertAdjacentElement("afterend", reload);
+
+        let attempted = false, busy = false, loaded = false, editable = false;
+        let phoneLoaded = false, savedPhone = null, phonePending = false;
+        function phoneMessage(i, tone = "neutral") {
+            if (!phoneStatus) return;
+            const text = i === null ? "" : i === 8 ? shareText()[2] : phoneLabels[i];
+            if (phoneStatus.textContent !== text) phoneStatus.textContent = text;
+            phoneStatus.hidden = i === null;
+            phoneStatus.style.color = tone === "error" ? "#a23b24" :
+                tone === "success" ? "#227345" : "#526e83";
+        }
+        function message(i, tone = "neutral") {
+            const text = labels[i];
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = tone === "error" ? "#a23b24" : tone === "success" ? "#227345" : "#526e83";
+        }
+        function disable(disabled) {
+            for (const input of Object.values(fields)) input.disabled = disabled;
+            for (const control of photoControls) if (control) control.disabled = disabled || !photoReady;
+            if (phone) toggle.disabled = phone.disabled = disabled || !phoneLoaded;
+            saveButton.disabled = disabled;
+            reload.disabled = busy;
+        }
+        function displayPhoto(photo) {
+            if (!photoReady) return;
+            // Stored images are previews only. Never mark them as a new crop.
+            cropped.value = "";
+            if (photo) preview.src = photo;
+            else preview.removeAttribute("src");
+            preview.hidden = !photo;
+            placeholder.hidden = !!photo;
+        }
+        function fill(person) {
+            for (const [name, input] of Object.entries(fields)) input.value = person?.[name] ?? "";
+        }
+        function errorLabel(error) {
+            if (error?.message === "test_data_only") return 7;
+            if (["invalid_name", "invalid_profile"].includes(error?.message)) return 8;
+            if (error?.message === "profile_not_editable") return 11;
+            if (error?.message === "profile_conflict") return 12;
+            return 9;
+        }
+        async function load() {
+            if (busy || !form.isConnected || state !== 2 || !verifiedGroup) return;
+            attempted = true;
+            busy = true;
+            loaded = false;
+            editable = false;
+            phoneLoaded = false;
+            savedPhone = null;
+            phonePending = false;
+            if (phone) phone.value = "";
+            phoneMessage(null);
+            reload.hidden = true;
+            disable(true);
+            message(1);
+            try {
+                // Load all fields in one verified request. The server reads
+                // the optional image and private phone in parallel.
+                const data = await profileRequest("/api/profile/get",
+                    { includePhoto: photoReady, includePhone: !!phone });
+                if (data.profile !== null && !isProfileData(data.profile)) throw new Error("invalid_response");
+                if (!form.isConnected) return;
+                fill(data.profile);
+                loaded = true;
+                editable = !data.profile || data.profile.status === "alive";
+                displayPhoto(null);
+                message(editable ? (data.profile ? 4 : 3) : 11);
+                if (phone) {
+                    if (!data.phone_error && Object.hasOwn(data, "phone") && validLoadedPhone(data.phone) &&
+                        typeof data.show_phone_to_group === "boolean") {
+                        phoneLoaded = true;
+                        savedPhone = data.phone;
+                        savedVisible = toggle.checked = data.show_phone_to_group;
+                        phone.value = savedPhone ?? "";
+                    } else {
+                        // Unknown value is not an empty phone. Keep it
+                        // disabled so another edit cannot clear it by mistake.
+                        phoneMessage(3, "error");
                     }
-                });
-            }
-
-            if (request.method !== "POST") {
-                return json({ authenticated: false }, 405, true);
-            }
-            const bodyLimit = ["/api/profile/photo/save","/api/relatives/photo/save"].includes(url.pathname) ?
-                MAX_PHOTO_BASE64 + 20000 : 20000;
-            let bytes;
-            try {
-                bytes = await readBoundedBytes(request, bodyLimit);
+                }
+                if (photoReady && data.profile?.has_photo) {
+                    try {
+                        // Only fall back if an older server has not implemented
+                        // the combined response. A known download failure is
+                        // reported without repeating a slow request.
+                        if (data.photo_error) throw new Error("photo_unavailable");
+                        const photo = Object.hasOwn(data, "photo") ? data.photo :
+                            (await profileRequest("/api/profile/photo/get")).photo;
+                        const bytes = jpegBytes(photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        if (!bytes || bytes > MAX_PHOTO_BYTES) throw new Error("invalid_photo");
+                        const image = await loadJpeg(photo, Math.ceil(MAX_PHOTO_BYTES / 3) * 4);
+                        if (image.naturalWidth !== PHOTO_SIZE || image.naturalHeight !== PHOTO_SIZE) {
+                            throw new Error("invalid_photo");
+                        }
+                        if (form.isConnected) displayPhoto(photo);
+                    } catch {
+                        if (form.isConnected) message(18, "error");
+                        // Do not discard the saved profile or overwrite its
+                        // existing photo just because downloading failed.
+                    }
+                }
             } catch (error) {
-                return json({ authenticated: false, error: error.message === "body_too_large" ?
-                    "body_too_large" : "invalid_body" }, error.message === "body_too_large" ? 413 : 400, true);
-            }
-            try {
-                const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-                const identity = await validateTelegram(payload?.initData, env.TELEGRAM_BOT_TOKEN);
-                if (!identity) return json({ authenticated: false }, 401, true);
-
-                if (CLAIM_ROUTES.includes(url.pathname)) return await claimApi(identity, payload, url.pathname, env);
-                if (url.pathname.startsWith("/api/profile/")) return await profileApi(identity, payload, url.pathname, env);
-                if (url.pathname.startsWith("/api/relatives/")) return await relativeApi(identity, payload, url.pathname, env);
-                if (url.pathname !== "/api/auth") return await adminApi(identity, payload, url.pathname, env);
-                const group = await resolveGroup(identity, env);
-                return json({ authenticated: true, ...group }, 200, true);
-            } catch {
-                rejectAuth("verification_exception");
-                return json({ authenticated: false }, 401, true);
+                if (form.isConnected) {
+                    message(errorLabel(error), "error");
+                    reload.hidden = false;
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) disable(!loaded || !editable);
             }
         }
-
-        if (request.method === "POST" && url.pathname === "/telegram/webhook") {
-            if (!equal(request.headers.get("X-Telegram-Bot-Api-Secret-Token"),
-                env.WEBHOOK_SECRET)) {
-                return new Response("Forbidden", { status: 403 });
+        // The original app has a photo-required form listener and a preview
+        // submit handler. Intercept only the self form at capture phase.
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (busy || !loaded || !editable || state !== 2 || !verifiedGroup ||
+                !form.isConnected || dialog?.open) return;
+            const person = {};
+            for (const [name, input] of Object.entries(fields)) person[name] = input.value.trim();
+            if (!person.surname || !person.first_name ||
+                !["male", "female"].includes(person.gender) || !person.birth_date) {
+                message(8, "error");
+                return;
             }
-            let update;
+            const testName = /^(?:sinov|test|синов|тест)/iu;
+            if (!testName.test(person.surname) || !testName.test(person.first_name) ||
+                (person.patronymic && !testName.test(person.patronymic))) {
+                message(7, "error");
+                return;
+            }
+            if (!person.patronymic) person.patronymic = null;
+            const payload = { person };
+            if (phone && phoneLoaded) {
+                const checked = checkedPhoneInput(phone.value);
+                if (checked.error) {
+                    phoneMessage(2, "error");
+                    phone.focus();
+                    return;
+                }
+                // Omit an unchanged or unavailable number. After an
+                // unconfirmed save explicitly retry the desired value,
+                // even if the user changed it back to the previous value.
+                if (checked.value !== savedPhone || phonePending || toggle.checked !== savedVisible) {
+                    payload.phone = checked.value;
+                    payload.show_phone_to_group = toggle.checked;
+                }
+            }
+            let sentPhone = false;
+            busy = true;
+            disable(true);
+            reload.hidden = true;
+            const pendingCrop = photoReady ? cropped.value : "";
+            message(pendingCrop ? 14 : 5);
             try {
-                update = await request.json();
-            } catch {
-                return new Response("Bad request", { status: 400 });
+                let photo = null;
+                if (pendingCrop) {
+                    try {
+                        photo = await compressPhoto(pendingCrop);
+                    } catch {
+                        if (form.isConnected) message(19, "error");
+                        return;
+                    }
+                }
+                if (!form.isConnected) return;
+                message(5);
+                if (Object.hasOwn(payload, "phone")) {
+                    sentPhone = true;
+                    phonePending = true;
+                    phoneMessage(4);
+                }
+                const data = await profileRequest("/api/profile/save", payload);
+                if (!isProfileData(data.profile)) throw new Error("invalid_response");
+                if (!form.isConnected) return;
+                fill(data.profile);
+                editable = data.profile.status === "alive";
+                if (sentPhone) {
+                    if (!data.phone_error && Object.hasOwn(data, "phone") &&
+                        validLoadedPhone(data.phone) && data.phone === payload.phone &&
+                        data.show_phone_to_group === payload.show_phone_to_group) {
+                        phonePending = false;
+                        savedPhone = data.phone;
+                        savedVisible = toggle.checked = data.show_phone_to_group;
+                        phone.value = savedPhone ?? "";
+                        phoneMessage(savedPhone === null ? null : 5, "success");
+                    } else {
+                        // Core profile was saved. Keep the user's input and
+                        // the independent private-write warning for a retry.
+                        phoneMessage(7, "error");
+                    }
+                }
+                if (!photo) {
+                    if (phonePending) { status.textContent = phoneLabels[7]; status.style.color="#a23b24"; return; }
+                    message(6, "success");
+                    return;
+                }
+                message(15);
+                try {
+                    const saved = await profileRequest("/api/profile/photo/save", { photo });
+                    if (saved.has_photo !== true) throw new Error("invalid_response");
+                    if (!form.isConnected) return;
+                    displayPhoto(photo);
+                    message(saved.cleanup_pending === true ? 20 : 16,
+                        saved.cleanup_pending === true ? "neutral" : "success");
+                } catch {
+                    // Core data was committed. Keep the crop for a retry,
+                    // report the partial result, and do not claim photo success.
+                    if (form.isConnected) message(17, "error");
+                }
+            } catch (error) {
+                if (form.isConnected) {
+                    const i = errorLabel(error);
+                    message(i, "error");
+                    if (sentPhone) phoneMessage(
+                        ["invalid_phone", "test_phone_only"].includes(error?.message) ? 2 : 7, "error");
+                    if (i === 11 || i === 12) {
+                        editable = false;
+                        reload.hidden = false;
+                    }
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) disable(!loaded || !editable);
             }
-            const message = update?.message;
-            if (["group", "supergroup"].includes(message?.chat?.type) &&
-                Array.isArray(message.new_chat_members)) {
-                return welcomeNewMembers(message, env);
-            }
+        }, true);
+        disable(true);
 
-
-            if (message?.chat?.type === "private" &&
-                /^\/start(?:@islomovlarbot)?(?:\s|$)/i.test(message.text || "") &&
-                Math.abs(Date.now() / 1000 - message.date) < 300) {
-                return json({
-                    method: "sendMessage",
-                    chat_id: message.chat.id,
-                    reply_markup: { remove_keyboard: true },
-                    text: "🌳 Assalomu alaykum!\n\nOila botiga xuş kelibsiz!\nIlovani oçiş uçun 📂 Oçiş tugmasini bosing."
-                });
+        return { sync() {
+            if (state !== 2 || !verifiedGroup) {
+                disable(true);
+                message(state === 1 ? 1 : 2);
+                return;
             }
-            if (["group", "supergroup"].includes(message?.chat?.type) &&
-                /^\/oila(?:@islomovlarbot)?(?:\s|$)/i.test(message.text || "") &&
-                Math.abs(Date.now() / 1000 - message.date) < 300) {
-                return activateTestGroup(message, env);
-            }
-            return new Response("OK");
-        }
-
-        return new Response("Not found", { status: 404 });
+            if (!attempted && !busy) load();
+        } };
     }
-};
+
+    function renderSelfProfile() {
+        const form = document.getElementById("person-form");
+        if (!form || form.querySelector("#relationship-type")) return;
+        let ui = selfForms.get(form);
+        if (!ui) {
+            ui = initSelfForm(form);
+            if (!ui) return;
+            selfForms.set(form, ui);
+        }
+        ui.sync();
+    }
+
+    const relativeText = {
+        uz: {"hint": "Sinov rejimi: faqat öylab topilgan ma’lumotlar. Familiya, ism va (kiritilsa) otasining ismi Sinov, Test yoki Тест bilan boşlansin. Surat, telefon va Telegram bilan boğlaş hozirça saqlanmaydi.", "loading": "Yuklanmoqda…", "group": "Ilovani guruhdagi Oçiş tugmasi orqali oçing.", "empty": "Hozirça a’zolar yöq.", "no_match": "Yuklangan yozuvlar orasida mos natija yöq.", "more": "Yana yuklaş", "retry": "Qayta yuklaş", "self_required": "Avval Men bölimida öz anketangizni töldiring.", "open_self": "Men bölimini oçiş", "no_add": "Bu anketadan qarindoş qöşib bölmaydi.", "saving": "Saqlanmoqda…", "saved": "✅ Qarindoş va qarindoşlik boğlanişi saqlandi.", "back": "Röyxatga qaytiş", "invalid": "Ism, familiya, jins, sana va qarindoşlik turini tekşiring.", "gender": "Jins tanlangan qarindoşlik turiga mos emas.", "conflict": "Yozuv özgargan. Davom etişdan oldin röyxatni tekşiring.", "unconfirmed": "Saqlangani tasdiqlanmadi. Özgartirmasdan yana Saqlaş tugmasini bosing yoki röyxatni tekşiring.", "unavailable": "Röyxatni yuklab bölmadi. Qayta urinib köring.", "test_name": "Faqat sinov ma’lumotlarini kiriting.", "changed": "Oldingi saqlaş tasdiqlanmagan. Ösha ma’lumotni qaytaring yoki avval röyxatni tekşiring."},
+        ru: {"hint": "Тестовый режим: только вымышленные данные. Фамилия, имя и отчество (если заполнено) должны начинаться с Sinov, Test или Тест. Фото, телефон и привязку Telegram пока не сохраняем.", "loading": "Загрузка…", "group": "Откройте приложение через кнопку в группе.", "empty": "Пока нет записей.", "no_match": "Среди загруженных записей ничего не найдено.", "more": "Загрузить ещё", "retry": "Загрузить повторно", "self_required": "Сначала заполните свою анкету в разделе «Я».", "open_self": "Открыть свою анкету", "no_add": "Добавление родственников для этой анкеты недоступно.", "saving": "Сохранение…", "saved": "✅ Родственник и родственная связь сохранены.", "back": "Вернуться к списку", "invalid": "Проверьте имена, пол, даты и вид родства.", "gender": "Пол не соответствует выбранному родству.", "conflict": "Запись изменилась. Перед продолжением проверьте список.", "unconfirmed": "Сохранение не подтверждено. Повторите сохранение без изменений или проверьте список.", "unavailable": "Не удалось загрузить список. Попробуйте снова.", "test_name": "Введите только вымышленные тестовые данные.", "changed": "Предыдущее сохранение не подтверждено. Восстановите введённые данные или сначала проверьте список."},
+        tr: {"hint": "Test modu: yalnızca kurgusal bilgiler. Soyadı, ad ve varsa baba adı Sinov, Test veya Тест ile başlamalıdır. Fotoğraf, telefon ve Telegram bağlantısı henüz kaydedilmez.", "loading": "Yükleniyor…", "group": "Uygulamayı gruptaki düğmeden açın.", "empty": "Henüz kayıt yok.", "no_match": "Yüklenen kayıtlarda sonuç bulunamadı.", "more": "Daha fazla yükle", "retry": "Yeniden yükle", "self_required": "Önce Ben bölümünde kendi profilinizi doldurun.", "open_self": "Profilimi aç", "no_add": "Bu profilden akraba eklenemez.", "saving": "Kaydediliyor…", "saved": "✅ Akraba ve akrabalık bağı kaydedildi.", "back": "Listeye dön", "invalid": "Adı, soyadı, cinsiyeti, tarihleri ve akrabalığı kontrol edin.", "gender": "Cinsiyet seçilen akrabalıkla uyuşmuyor.", "conflict": "Kayıt değişti. Devam etmeden listeyi kontrol edin.", "unconfirmed": "Kaydetme doğrulanamadı. Değiştirmeden tekrar kaydedin veya listeyi kontrol edin.", "unavailable": "Liste yüklenemedi. Tekrar deneyin.", "test_name": "Yalnızca kurgusal test bilgileri girin.", "changed": "Önceki kayıt doğrulanmadı. Önceki bilgileri geri girin veya listeyi kontrol edin."},
+        en: {"hint": "Test mode: fictional data only. Surname, first name and patronymic (if entered) must begin with Sinov, Test or Тест. Photos, phone numbers and Telegram linking are not saved yet.", "loading": "Loading…", "group": "Open the app using the group button.", "empty": "No records yet.", "no_match": "No matches among the loaded records.", "more": "Load more", "retry": "Reload", "self_required": "Complete your own profile in Me first.", "open_self": "Open my profile", "no_add": "Relatives cannot be added from this profile.", "saving": "Saving…", "saved": "✅ Relative and relationship saved.", "back": "Back to list", "invalid": "Check the names, gender, dates and relationship.", "gender": "Gender does not match the selected relationship.", "conflict": "The record changed. Check the list before continuing.", "unconfirmed": "Saving was not confirmed. Retry without changes or check the list.", "unavailable": "Could not load the list. Try again.", "test_name": "Enter fictional test data only.", "changed": "The previous save was not confirmed. Restore the earlier values or check the list first."},
+        kk: {"hint": "Сынақ режимі: тек ойдан шығарылған деректер. Тегі, аты және әкесінің аты (толтырылса) Sinov, Test немесе Тест сөзінен басталуы керек. Сурет, телефон және Telegram байланысы әзірге сақталмайды.", "loading": "Жүктелуде…", "group": "Қолданбаны топтағы түйме арқылы ашыңыз.", "empty": "Әзірге жазбалар жоқ.", "no_match": "Жүктелген жазбалардан сәйкестік табылмады.", "more": "Тағы жүктеу", "retry": "Қайта жүктеу", "self_required": "Алдымен «Мен» бөлімінде өз сауалнамаңызды толтырыңыз.", "open_self": "Өз сауалнамамды ашу", "no_add": "Бұл сауалнамадан туыс қосу мүмкін емес.", "saving": "Сақталуда…", "saved": "✅ Туыс пен туыстық байланыс сақталды.", "back": "Тізімге оралу", "invalid": "Аты-жөнін, жынысын, күндерін және туыстық түрін тексеріңіз.", "gender": "Жынысы таңдалған туыстыққа сәйкес емес.", "conflict": "Жазба өзгерді. Жалғастырмас бұрын тізімді тексеріңіз.", "unconfirmed": "Сақталуы расталмады. Өзгертпей қайта сақтаңыз немесе тізімді тексеріңіз.", "unavailable": "Тізім жүктелмеді. Қайталап көріңіз.", "test_name": "Тек ойдан шығарылған сынақ деректерін енгізіңіз.", "changed": "Алдыңғы сақтау расталмады. Алдыңғы деректерді қалпына келтіріңіз немесе тізімді тексеріңіз."},
+        az: {"hint": "Sınaq rejimi: yalnız uydurma məlumatlar. Soyad, ad və ata adı (daxil edilərsə) Sinov, Test və ya Тест ilə başlamalıdır. Şəkil, telefon və Telegram əlaqələndirilməsi hələ saxlanılmır.", "loading": "Yüklənir…", "group": "Tətbiqi qrupdakı düymə ilə açın.", "empty": "Hələ qeyd yoxdur.", "no_match": "Yüklənmiş qeydlərdə uyğun nəticə tapılmadı.", "more": "Daha çox yüklə", "retry": "Yenidən yüklə", "self_required": "Əvvəl Mən bölməsində öz anketinizi doldurun.", "open_self": "Öz anketimi aç", "no_add": "Bu anketdən qohum əlavə etmək mümkün deyil.", "saving": "Saxlanılır…", "saved": "✅ Qohum və qohumluq əlaqəsi saxlanıldı.", "back": "Siyahıya qayıt", "invalid": "Adı, soyadı, cinsi, tarixləri və qohumluq növünü yoxlayın.", "gender": "Cins seçilmiş qohumluğa uyğun deyil.", "conflict": "Qeyd dəyişib. Davam etməzdən əvvəl siyahını yoxlayın.", "unconfirmed": "Saxlanılması təsdiqlənmədi. Dəyişmədən yenidən saxlayın və ya siyahını yoxlayın.", "unavailable": "Siyahı yüklənmədi. Yenidən cəhd edin.", "test_name": "Yalnız uydurma sınaq məlumatlarını daxil edin.", "changed": "Əvvəlki saxlama təsdiqlənmədi. Əvvəlki məlumatları bərpa edin və ya siyahını yoxlayın."},
+        tg: {"hint": "Реҷаи санҷишӣ: танҳо маълумоти сохта. Насаб, ном ва номи падар (агар ворид шавад) бояд бо Sinov, Test ё Тест оғоз шавад. Акс, телефон ва пайваст кардани Telegram ҳоло сабт намешаванд.", "loading": "Бор мешавад…", "group": "Барномаро бо тугмаи гурӯҳ кушоед.", "empty": "Ҳоло ягон сабт нест.", "no_match": "Дар сабтҳои боршуда натиҷа ёфт нашуд.", "more": "Бештар бор кунед", "retry": "Аз нав бор кардан", "self_required": "Аввал саволномаи худро дар бахши «Ман» пур кунед.", "open_self": "Саволномаи маро кушоед", "no_add": "Аз ин саволнома хешованд илова кардан мумкин нест.", "saving": "Сабт мешавад…", "saved": "✅ Хешованд ва робитаи хешутаборӣ сабт шуданд.", "back": "Бозгашт ба рӯйхат", "invalid": "Ном, насаб, ҷинс, санаҳо ва навъи хешовандиро санҷед.", "gender": "Ҷинс ба навъи хешовандии интихобшуда мувофиқ нест.", "conflict": "Сабт тағйир ёфт. Пеш аз идома рӯйхатро санҷед.", "unconfirmed": "Сабт тасдиқ нашуд. Бе тағйир аз нав сабт кунед ё рӯйхатро санҷед.", "unavailable": "Рӯйхат бор нашуд. Аз нав кӯшиш кунед.", "test_name": "Танҳо маълумоти санҷишии сохтаро ворид кунед.", "changed": "Сабти қаблӣ тасдиқ нашуд. Маълумоти қаблиро барқарор кунед ё рӯйхатро санҷед."}
+    };
+
+    // Map the original Uzbek option values (kept by app.js before i18n)
+    // to stable server-side relationship codes, not translated text.
+    const RELATIVE_CODES = {
+        "Ota": "father", "Ona": "mother", "Aka": "older_brother", "Uka": "younger_brother",
+        "Opa": "older_sister", "Singil": "younger_sister", "Er": "husband", "Rafiqa": "wife",
+        "Öğil": "son", "Qiz": "daughter", "Bobo": "grandfather", "Buvi": "grandmother",
+        "Amaki": "paternal_uncle", "Amma": "paternal_aunt", "Toğa": "maternal_uncle",
+        "Xola": "maternal_aunt", "Jiyan": "niece_nephew", "Amakivaçça": "cousin",
+        "Opa-singilning turmuş örtoği": "sister_spouse", "Qaynota": "father_in_law",
+        "Qaynona": "mother_in_law"
+    };
+    const RELATIVE_NAMES = Object.fromEntries(Object.entries(RELATIVE_CODES).map(([k, v]) => [v, k]));
+    const FAMILY_TYPES = new Set(["father", "mother", "older_brother", "younger_brother",
+        "older_sister", "younger_sister", "husband", "wife", "son", "daughter"]);
+    const MALE_TYPES = new Set(["father", "older_brother", "younger_brother", "husband",
+        "son", "grandfather", "paternal_uncle", "maternal_uncle", "father_in_law"]);
+    const FEMALE_TYPES = new Set(["mother", "older_sister", "younger_sister", "wife",
+        "daughter", "grandmother", "paternal_aunt", "maternal_aunt", "mother_in_law"]);
+    const relativeForms = new WeakMap();
+    const relativeLists = new WeakMap();
+    // Memory only, never localStorage or Telegram CloudStorage. Retry a
+    // lost response with the same UUID and payload while this app is open.
+    const pendingRelativeWrites = new Map();
+    const UUID_RELATIVE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+    function relativeLabels() {
+        return relativeText[document.documentElement.lang] || relativeText.uz;
+    }
+
+    function relTranslate(uz) {
+        return window.OilaI18n?.translate?.(uz, document.documentElement.lang || "uz") || uz;
+    }
+
+    function relationLabel(type) {
+        return type.startsWith("custom:") ? type.slice(7) :
+            relTranslate(RELATIVE_NAMES[type] || "");
+    }
+
+    function newRelativeUuid() {
+        if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 15) | 64;
+        b[8] = (b[8] & 63) | 128;
+        const h = Array.from(b, byte => byte.toString(16).padStart(2, "0")).join("");
+        return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" +
+            h.slice(16, 20) + "-" + h.slice(20);
+    }
+
+    function navButton(text, page) {
+        const button = node("button", text, "back-button");
+        button.type = "button";
+        button.setAttribute("data-page", page);
+        button.setAttribute("data-no-translate", "");
+        return button;
+    }
+
+    function normalizedRelation(value, custom) {
+        if (value !== "custom") return Object.hasOwn(RELATIVE_NAMES, value) ? value : null;
+        const label = String(custom || "").normalize("NFC").trim();
+        if (!label || Array.from(label).length > 73 || /[\p{Cc}\p{Cf}<>]/u.test(label) ||
+            !/[\p{L}]/u.test(label)) return null;
+        return "custom:" + label;
+    }
+
+    function validRelativeDate(date) {
+        if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith("0000")) return false;
+        const parsed = new Date(date + "T00:00:00.000Z");
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date &&
+            date <= new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+    }
+
+    function scopeMatches(type, scope) {
+        return scope === "family" ? FAMILY_TYPES.has(type) : !FAMILY_TYPES.has(type);
+    }
+
+    function relativeTestName(value, optional = false) {
+        if (optional && value === null) return true;
+        return typeof value === "string" && /^(?:sinov|test|синов|тест)/iu.test(value) &&
+            value.length <= 100 && /^[\p{L}\p{M}][\p{L}\p{M} .’‘ʻʼ'\-]*$/u.test(value);
+    }
+
+    function relativeEntryValid(row, scope) {
+        if (!row || typeof row.person_id !== "string" || !UUID_RELATIVE.test(row.person_id) ||
+            !relativeTestName(row.surname) || !relativeTestName(row.first_name) ||
+            !relativeTestName(row.patronymic, true) ||
+            !["male", "female"].includes(row.gender) || !["alive", "deceased"].includes(row.status) ||
+            !validRelativeDate(row.birth_date) ||
+            (row.death_date !== null && (!validRelativeDate(row.death_date) ||
+                row.death_date < row.birth_date || row.status === "alive")) ||
+            typeof row.relationship_type !== "string") return false;
+        const type = row.relationship_type.startsWith("custom:") ?
+            normalizedRelation("custom", row.relationship_type.slice(7)) :
+            normalizedRelation(row.relationship_type, "");
+        return type === row.relationship_type && scopeMatches(type, scope);
+    }
+
+    function setupKinEditor(form,photo) {
+        const tg=window.Telegram?.WebApp, tr=relTranslate;
+        const container=node("div");
+        container.setAttribute("data-no-translate","");
+        container.innerHTML=`<div class="photo-preview">
+    <img id="photo-preview" alt="Surat" hidden>
+    <span id="photo-placeholder">👤</span>
+</div>
+
+<div class="photo-buttons">
+    <button type="button" class="photo-button"
+        id="photo-file-button">
+        📁 Surat yuklaş
+    </button>
+
+    <button type="button" class="photo-button" id="photo-camera-button" hidden>
+        📷 Suratga oliş
+    </button>
+</div>
+
+<input type="file" id="photo-file"
+       accept="image/*" hidden>
+
+<input type="file" id="photo-camera"
+       accept="image/*" capture="user" hidden>
+
+<input type="hidden" id="photo-cropped" name="photo">
+
+<dialog id="photo-editor" class="photo-editor" aria-labelledby="photo-editor-title">
+    <h2 id="photo-editor-title">Suratni tahrirlaş</h2>
+    <p class="crop-hint">Suratni ramka içida siljiting va ölçamini sozlang.</p>
+    <canvas id="crop-canvas" width="512" height="512" tabindex="0"
+            aria-label="Suratni siljitiş uçun yönaliş tugmalaridan foydalaning"></canvas>
+    <label for="crop-zoom">Masştab</label>
+    <input id="crop-zoom" type="range" min="1" max="4" step="0.01" value="1">
+    <div class="crop-actions">
+        <button type="button" class="photo-button" id="crop-left">↶ Çapga</button>
+        <button type="button" class="photo-button" id="crop-right">↷ Öngga</button>
+        <button type="button" class="photo-button" id="crop-reset">Tiklaş</button>
+    </div>
+    <div class="crop-actions">
+        <button type="button" class="photo-button" id="crop-cancel">Bekor qiliş</button>
+        <button type="button" class="primary-button" id="crop-save">Saqlaş</button>
+    </div>
+</dialog>`;
+        form.append(container);
+        for(const el of container.querySelectorAll("button,h2,p,label")){
+            const parts=el.textContent.trim().match(/^([^A-Za-z]*)(.*)$/u);
+            el.textContent=parts[1]+tr(parts[2]);
+        }
+        container.prepend(node("strong",photoLabels()[13]));
+        const find = id => form.querySelector("#" + id);
+        const dialog = find("photo-editor");
+        const canvas = find("crop-canvas");
+        const ctx = canvas.getContext("2d");
+        const zoom = find("crop-zoom");
+        const preview = find("photo-preview");
+        const cropped = find("photo-cropped");
+        const cameraButton = find("photo-camera-button");
+
+        // Kamera tugmasi faqat mobil qurilmalarda ko‘rinadi.
+        const platform = String(tg?.platform || "").toLowerCase();
+        const mobile = ["android", "ios"].includes(platform) ||
+            /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        cameraButton.hidden = !mobile;
+
+        let image = null;
+        let angle = 0, x = 0, y = 0;
+        let drag = null;
+        let loadId = 0;
+        const size = 512;
+
+        function dimensions() {
+            const sideways = Math.abs(angle / 90) % 2 === 1;
+            const w = sideways ? image.naturalHeight : image.naturalWidth;
+            const h = sideways ? image.naturalWidth : image.naturalHeight;
+            // Avval to‘liq surat ko‘rinadi; kattalashtirib kesish mumkin.
+            const base = Math.min(size / w, size / h);
+            const scale = base * Number(zoom.value);
+            return { scale, w: w * scale, h: h * scale };
+        }
+
+        function draw() {
+            if (!image) return;
+            const d = dimensions();
+            const maxX = Math.max(0, (d.w - size) / 2);
+            const maxY = Math.max(0, (d.h - size) / 2);
+            x = Math.max(-maxX, Math.min(maxX, x));
+            y = Math.max(-maxY, Math.min(maxY, y));
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, size, size);
+            ctx.save();
+            ctx.translate(size / 2 + x, size / 2 + y);
+            ctx.rotate(angle * Math.PI / 180);
+            ctx.scale(d.scale, d.scale);
+            ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+            ctx.restore();
+        }
+
+        function reset() {
+            angle = x = y = 0;
+            zoom.max = String(Math.max(4, Math.max(image.naturalWidth, image.naturalHeight) / Math.min(image.naturalWidth, image.naturalHeight) * 2));
+            zoom.value = "1";
+            draw();
+        }
+
+        async function choose(event) {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            input.value = ""; // Bir xil faylni qayta tanlash mumkin.
+            const current = ++loadId;
+            let url;
+            try {
+                url = URL.createObjectURL(file);
+                const loaded = new Image();
+                await new Promise((resolve, reject) => {
+                    loaded.onload = resolve;
+                    loaded.onerror = reject;
+                    loaded.src = url;
+                });
+                if (current !== loadId || !form.isConnected) return;
+                if (!loaded.naturalWidth || !loaded.naturalHeight) throw new Error();
+                image = loaded;
+                reset();
+                if (!dialog.open) dialog.showModal();
+            } catch {
+                if (current === loadId && form.isConnected) {
+                    alert(tr("Suratni oçib bölmadi. JPG, PNG yoki WebP formatini tanlang."));
+                }
+            } finally {
+                if (url) URL.revokeObjectURL(url);
+            }
+        }
+
+        find("photo-file").addEventListener("change", choose);
+        find("photo-camera").addEventListener("change", choose);
+        zoom.addEventListener("input", draw);
+        find("crop-left").addEventListener("click", () => {
+            angle -= 90; x = y = 0; draw();
+        });
+        find("crop-right").addEventListener("click", () => {
+            angle += 90; x = y = 0; draw();
+        });
+        find("crop-reset").addEventListener("click", reset);
+        find("crop-cancel").addEventListener("click", () => dialog.close());
+        find("crop-save").addEventListener("click", () => {
+            if (!image) return;
+            draw();
+            const data = canvas.toDataURL("image/jpeg", 0.9);
+            cropped.value = data;
+            preview.src = data;
+            preview.hidden = false;
+            find("photo-placeholder").hidden = true;
+            dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+            if (dialog.open) return;
+            image = null;
+            drag = null;
+        });
+
+        canvas.addEventListener("pointerdown", event => {
+            if (drag || event.button !== 0) return;
+            drag = { id: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+            canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener("pointermove", event => {
+            if (!drag || drag.id !== event.pointerId) return;
+            const factor = size / canvas.getBoundingClientRect().width;
+            x += (event.clientX - drag.clientX) * factor;
+            y += (event.clientY - drag.clientY) * factor;
+            drag.clientX = event.clientX;
+            drag.clientY = event.clientY;
+            draw();
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+            canvas.addEventListener(type, event => {
+                if (drag?.id === event.pointerId) drag = null;
+            });
+        }
+        canvas.addEventListener("keydown", event => {
+            const delta = { ArrowLeft: [-16, 0], ArrowRight: [16, 0],
+                ArrowUp: [0, -16], ArrowDown: [0, 16] }[event.key];
+            if (!delta) return;
+            event.preventDefault();
+            x += delta[0]; y += delta[1]; draw();
+        });
+
+
+        for(const id of ["photo-file","photo-camera"]){
+            find(id+"-button").addEventListener("click",()=>find(id).click());
+        }
+        if(photo && jpegBytes(photo,Math.ceil(MAX_PHOTO_BYTES/3)*4)){
+            preview.src=photo;preview.hidden=false;find("photo-placeholder").hidden=true;
+        }
+        return cropped;
+    }
+
+    const photoLabels=()=>profileText[document.documentElement.lang] || profileText.uz;
+    async function sendKinPhoto(id,photo){
+        const saved=await profileRequest("/api/relatives/photo/save",{person_id:id,photo});
+        if(saved.has_photo!==true)throw Error("unconfirmed");
+        return saved.cleanup_pending ? 20 : 16;
+    }
+
+    function initRelativeForm(form, scope) {
+        const labels = relativeLabels();
+        const fields = {
+            surname: form.querySelector("#surname"),
+            first_name: form.querySelector("#first-name"),
+            patronymic: form.querySelector("#patronymic"),
+            gender: form.querySelector("#gender"),
+            birth_date: form.querySelector('input[type="date"]'),
+            relationship_type: form.querySelector("#relationship-type"),
+            status: form.querySelector("#person-status"),
+            death_date: form.querySelector('#death-fields input[type="date"]')
+        };
+        const custom = form.querySelector("#relationship-custom");
+        const customBox = form.querySelector("#custom-relationship");
+        const deathBox = form.querySelector("#death-fields");
+        const save = form.querySelector('button[type="submit"]');
+        if (!save || !custom || !customBox || !deathBox ||
+            Object.values(fields).some(x => !x)) return null;
+
+        const crop=form.querySelector("#photo-cropped");
+        const photoLabel=form.querySelector(".photo-preview")?.previousElementSibling;
+        if(photoLabel){photoLabel.textContent=photoLabels()[13];photoLabel.setAttribute("data-no-translate","");}
+        const telephone=form.querySelector('input[type="tel"]');
+        for(const el of [telephone?.previousElementSibling,telephone,telephone?.nextElementSibling]){
+            if(el)el.style.display="none";
+        }
+        if (telephone) { telephone.value = ""; telephone.disabled = true; }
+
+        // Family = close relations; the other page includes extended and
+        // custom relations. Remove only options for the other list.
+        for (const option of Array.from(fields.relationship_type.options)) {
+            if (!option.value) continue;
+            if (option.value === "custom") {
+                if (scope === "family") option.remove();
+                continue;
+            }
+            const code = RELATIVE_CODES[option.value];
+            if (!code || !scopeMatches(code, scope)) option.remove();
+            else option.value = code;
+        }
+        fields.relationship_type.value = "";
+        custom.maxLength = 73;
+        for (const key of ["surname", "first_name", "patronymic"]) {
+            fields[key].maxLength = 100;
+            fields[key].autocomplete = "off";
+            fields[key].removeAttribute("placeholder");
+        }
+        const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        fields.birth_date.max = fields.death_date.max = today;
+
+        const hint = node("p", photoLabels()[0]);
+        hint.setAttribute("data-no-translate", "");
+        Object.assign(hint.style, { padding: "10px 12px", borderRadius: "9px",
+            color: "#805622", backgroundColor: "#fff0dd", fontSize: "14px" });
+        form.prepend(hint);
+        const status = node("p");
+        status.id = "oila-relative-form-status";
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        save.insertAdjacentElement("afterend", status);
+        const back = navButton(labels.back, scope === "family" ? "family" : "relatives");
+        back.hidden = true;
+        status.insertAdjacentElement("afterend", back);
+
+        let busy = false, finished = false, pendingKey = null, authWaiting = false;
+        function message(text, tone = "neutral") {
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = tone === "success" ? "#227345" : tone === "error" ? "#a23b24" : "#526e83";
+        }
+        function disable(disabled) {
+            for (const input of Object.values(fields)) input.disabled = disabled;
+            const isCustom = fields.relationship_type.value === "custom";
+            customBox.hidden = !isCustom;
+            custom.required = isCustom;
+            custom.disabled = disabled || !isCustom;
+            const deceased = fields.status.value === "deceased";
+            deathBox.hidden = !deceased;
+            fields.death_date.disabled = disabled || !deceased;
+            for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=disabled;
+            save.disabled = disabled;
+        }
+        function sync() {
+            const trusted = state === 2 && !!verifiedGroup;
+            disable(!trusted || busy || finished);
+            if (!trusted) {
+                authWaiting = true;
+                message(state === 1 ? labels.loading : labels.group);
+            } else if (authWaiting) {
+                authWaiting = false;
+                message("");
+            }
+        }
+        fields.relationship_type.addEventListener("change", () => {
+            const type = fields.relationship_type.value;
+            if (MALE_TYPES.has(type)) fields.gender.value = "male";
+            if (FEMALE_TYPES.has(type)) fields.gender.value = "female";
+            sync();
+        });
+        fields.status.addEventListener("change", () => {
+            if (fields.status.value !== "deceased") fields.death_date.value = "";
+            sync();
+        });
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (busy || finished || !form.isConnected || state !== 2 || !verifiedGroup) return;
+            const relative = {};
+            for (const key of ["surname", "first_name", "patronymic", "gender", "birth_date", "status"]) {
+                relative[key] = fields[key].value.normalize("NFC").trim();
+            }
+            relative.patronymic = relative.patronymic || null;
+            relative.relationship_type = normalizedRelation(fields.relationship_type.value, custom.value);
+            relative.death_date = relative.status === "deceased" ? fields.death_date.value || null : null;
+            if (!relativeTestName(relative.surname) || !relativeTestName(relative.first_name) ||
+                !relativeTestName(relative.patronymic, true)) {
+                message(labels.test_name, "error"); return;
+            }
+            if (!relative.relationship_type || !scopeMatches(relative.relationship_type, scope) ||
+                !["male", "female"].includes(relative.gender) ||
+                !["alive", "deceased"].includes(relative.status) || !validRelativeDate(relative.birth_date) ||
+                (relative.death_date !== null && (!validRelativeDate(relative.death_date) ||
+                    relative.death_date < relative.birth_date))) {
+                message(labels.invalid, "error"); return;
+            }
+            if ((MALE_TYPES.has(relative.relationship_type) && relative.gender !== "male") ||
+                (FEMALE_TYPES.has(relative.relationship_type) && relative.gender !== "female")) {
+                message(labels.gender, "error"); return;
+            }
+
+            const key = JSON.stringify(relative);
+            if (pendingKey !== null && pendingKey !== key) {
+                // An earlier operation might already have committed.
+                // Do not silently create a new person with a changed UUID.
+                message(labels.changed, "error");
+                back.hidden = false;
+                return;
+            }
+            const previouslyUnconfirmed = pendingRelativeWrites.has(key);
+            if (!previouslyUnconfirmed) {
+                if (pendingRelativeWrites.size >= 16) {
+                    message(labels.unconfirmed, "error"); back.hidden = false; return;
+                }
+                try { pendingRelativeWrites.set(key, newRelativeUuid()); }
+                catch { message(labels.unconfirmed, "error"); return; }
+            }
+            const requestId = pendingRelativeWrites.get(key);
+            pendingKey = key;
+            busy = true;
+            sync();
+            message(labels.saving);
+            try {
+                let photo=null;
+                if(crop?.value){
+                    message(photoLabels()[14]);
+                    try{photo=await compressPhoto(crop.value);}
+                    catch{
+                        if(!previouslyUnconfirmed){pendingRelativeWrites.delete(key);pendingKey=null;}
+                        message(photoLabels()[19],"error");return;
+                    }
+                }
+                const data = await profileRequest("/api/relatives/add", { requestId, relative });
+                if (data.person_id !== requestId) throw new Error("invalid_response");
+                pendingRelativeWrites.delete(key);
+                pendingKey = null;
+                finished = true;
+                let outcome=null;
+                if(photo){
+                    message(photoLabels()[15]);
+                    try{outcome=await sendKinPhoto(requestId,photo);}
+                    catch{outcome=17;}
+                }
+                if (form.isConnected) {
+                    message(outcome ? photoLabels()[outcome] : labels.saved, outcome===17?"error":"success");
+                    back.hidden = false;
+                }
+            } catch (error) {
+                const code = error?.message;
+                const definite = ["self_profile_required", "access_denied", "group_required", "invalid_request_id",
+                    "invalid_relative", "invalid_relationship", "invalid_name", "invalid_profile",
+                    "relationship_gender_mismatch", "test_data_only"].includes(code);
+                if (definite && !previouslyUnconfirmed) {
+                    pendingRelativeWrites.delete(key);
+                    pendingKey = null;
+                }
+                if (form.isConnected) {
+                    if (code === "relative_conflict") {
+                        message(labels.conflict, "error"); back.hidden = false;
+                        finished = true;
+                    } else if (code === "self_profile_required") {
+                        message(labels.self_required, "error"); back.hidden = false;
+                    } else if (code === "relationship_gender_mismatch") message(labels.gender, "error");
+                    else if (code === "test_data_only") message(labels.test_name, "error");
+                    else if (["access_denied", "group_required"].includes(code)) message(labels.group, "error");
+                    else if (definite) message(labels.invalid, "error");
+                    else {
+                        message(labels.unconfirmed, "error");
+                        back.hidden = false;
+                    }
+                }
+            } finally {
+                busy = false;
+                if (form.isConnected) sync();
+            }
+        }, true);
+        disable(true);
+        return { sync };
+    }
+
+    function phoneLink(number) {
+        const link = node("a", "📞 " + number.replace(/^(....)(..)(...)(..)(..)$/, "$1 $2 $3 $4 $5"));
+        link.href = "tel:" + number;
+        link.dir = "ltr";
+        Object.assign(link.style,{display:"inline-flex",alignItems:"center",minHeight:"48px",
+            fontSize:"18px",fontWeight:"600",color:"#155d92",textDecoration:"underline"});
+        return link;
+    }
+
+    const cardWords = {
+        uz:["Yopiş","Qönğiroq qiliş","Surat yuklanmadi."],
+        ru:["Закрыть","Позвонить","Фото не загрузилось."],
+        en:["Close","Call","Photo unavailable."],
+        tr:["Kapat","Ara","Fotoğraf yüklenemedi."],
+        az:["Bağla","Zəng et","Şəkil yüklənmədi."],
+        tg:["Пӯшидан","Занг задан","Акс бор нашуд."],
+        kk:["Жабу","Қоңырау шалу","Фото жүктелмеді."]
+    };
+    // Only reuse the contact already rendered in this verified list, briefly.
+    const editWords={
+        uz:["Tahrirlaş","Özgarişlar saqlandi.","Anketani qayta oçing.","Boğlaniş sörovi kutilyapti.","Ism va familiya Sinov yoki Test bilan boşlansin. Sanalarni tekşiring."],
+        ru:["Редактировать","Изменения сохранены.","Откройте анкету заново.","Сначала рассмотрите запрос на привязку.","Начните ФИО с Sinov или Test. Проверьте даты."],
+        en:["Edit","Changes saved.","Reopen the profile.","A link request is pending.","Start names with Sinov or Test. Check the dates."],
+        tr:["Düzenle","Kaydedildi.","Profili yeniden açın.","Bağlantı isteği bekliyor.","Adlar Sinov veya Test ile başlamalı. Tarihleri kontrol edin."],
+        az:["Redaktə et","Yadda saxlanıldı.","Profili yenidən açın.","Sorğu gözləyir.","Adlar Sinov və ya Test ilə başlamalıdır. Tarixləri yoxlayın."],
+        kk:["Өңдеу","Сақталды.","Профильді қайта ашыңыз.","Өтінім қаралуда.","Аты-жөнді Sinov немесе Test деп бастаңыз. Күндерді тексеріңіз."],
+        tg:["Таҳрир","Сабт шуд.","Саволномаро дубора кушоед.","Дархост дар интизор аст.","Номҳоро бо Sinov ё Test оғоз кунед. Санаҳоро санҷед."]
+    };
+    const cardReceived = new WeakMap();
+    // No disk storage. Scope requests to the exact list entry and verified group.
+    let kinImages=new WeakMap();
+    document.addEventListener("visibilitychange",()=>{
+        if(document.hidden)kinImages=new WeakMap();
+    });
+    function requestKinCard(entry,scope){
+        const group=verifiedGroup;
+        const cached=kinImages.get(entry);
+        if(cached?.group===group && cached?.pending)return cached.pending;
+        const item={group,photo:cached?.group===group?cached.photo:null,at:cached?.at};
+        kinImages.set(entry,item);
+        item.pending=profileRequest("/api/relatives/card",{person_id:entry.person_id}).then(data=>{
+            if(group!==verifiedGroup || state!==2 || data.person?.person_id!==entry.person_id ||
+                !relativeEntryValid(data.person,scope))throw Error("invalid_card");
+            const bytes=jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+            item.photo=bytes && bytes<=MAX_PHOTO_BYTES ? data.photo : null;
+            item.at=performance.now();
+            return data;
+        }).catch(error=>{
+            if(kinImages.get(entry)===item)kinImages.delete(entry);
+            throw error;
+        }).finally(()=>{item.pending=null;});
+        return item.pending;
+    }
+    function warmKinImages(rows,panel,scope){
+        if(document.hidden || !panel.isConnected || !verifiedGroup || state!==2 ||
+           navigator.connection?.saveData)return;
+        for(const r of rows.filter(r=>r.has_photo===true && (r.linked || r.can_edit)).slice(0,2)){
+            if(!kinImages.has(r))requestKinCard(r,scope).catch(()=>{});
+        }
+    }
+    function openRelativeCard(panel,entry,scope,redraw) {
+        if (!panel.isConnected || !verifiedGroup || state !== 2 || panel.querySelector("dialog[open]")) return;
+        const group=verifiedGroup;
+        const words=cardWords[document.documentElement.lang] || cardWords.uz;
+        const labels=relativeLabels();
+        const dialog=node("dialog");
+        dialog.setAttribute("data-no-translate","");
+        dialog.setAttribute("aria-labelledby","oila-card-title");
+        Object.assign(dialog.style,{width:"min(390px, 92vw)",maxHeight:"88vh",overflowY:"auto",
+            boxSizing:"border-box",padding:"18px",border:"0",borderRadius:"24px",margin:"auto",
+            textAlign:"center",color:"#193650",background:"#fff",boxShadow:"0 12px 56px #102f5255"});
+        const body=node("div");
+        const close=makeButton(words[0],()=>dialog.close(),false);
+        Object.assign(close.style,{width:"100%",fontSize:"18px",margin:"16px 0 0",minHeight:"50px"});
+        dialog.append(body,close);
+        panel.append(dialog);
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+        const active=()=>dialog.open && dialog.isConnected && state===2 && verifiedGroup===group;
+        function display(r,data) {
+            const avatar=node("div",(r.first_name[0]+r.surname[0]).toUpperCase());
+            avatar.setAttribute("aria-hidden","true");
+            Object.assign(avatar.style,{width:"min(156px,43vw)",aspectRatio:"1",margin:"4px auto 16px",
+                borderRadius:"50%",overflow:"hidden",background:"#def2ed",color:"#116355",
+                fontSize:"42px",fontWeight:"700",display:"grid",placeItems:"center"});
+            const title=node("h2",[r.surname,r.first_name,r.patronymic].filter(Boolean).join(" "));
+            title.id="oila-card-title";
+            Object.assign(title.style,{fontSize:"24px",lineHeight:"1.22",overflowWrap:"anywhere",margin:"0"});
+            const kin=node("p",relationLabel(r.relationship_type));
+            Object.assign(kin.style,{color:"#136655",fontSize:"21px",fontWeight:"600",margin:"8px 0"});
+            const date=node("p",relTranslate("Tuğilgan sana")+" · "+r.birth_date.split("-").reverse().join("."));
+            Object.assign(date.style,{fontSize:"18px",margin:"12px 0"});
+            body.replaceChildren(avatar,title,kin,date);
+            if(r.status==="deceased") body.append(node("p","🕯 "+(r.death_date ?
+                relTranslate("Vafot etgan sana")+" · "+r.death_date.split("-").reverse().join(".") : relTranslate("Vafot etgan"))));
+            if (!data) return;
+            if(data.photo_error || data.photo!=null) {
+                const bytes=jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+                if(bytes && bytes<=MAX_PHOTO_BYTES) {
+                    const img=node("img");
+                    img.alt="";
+                    Object.assign(img.style,{width:"100%",height:"100%",objectFit:"cover"});
+                    img.onload=()=>avatar.replaceChildren(img);
+                    img.onerror=()=>avatar.after(node("p",words[2]));
+                    img.src=data.photo;
+                } else avatar.after(node("p",words[2]));
+            }
+            if(r.linked===true && r.status==="alive" && typeof r.phone==="string" && TEST_PHONE.test(r.phone)){
+                const call=phoneLink(r.phone);
+                const number=node("span",call.textContent.replace(/^📞\s*/u,""));
+                Object.assign(number.style,{whiteSpace:"nowrap",fontSize:"clamp(16px,5vw,20px)",
+                    fontVariantNumeric:"tabular-nums",direction:"ltr"});
+                const circle=node("span");
+                circle.setAttribute("aria-hidden","true");
+                Object.assign(circle.style,{display:"grid",placeItems:"center",width:"56px",height:"56px",
+                    flex:"0 0 56px",borderRadius:"50%",background:"#12834d"});
+                const ns="http://www.w3.org/2000/svg";
+                const icon=document.createElementNS(ns,"svg");
+                icon.setAttribute("viewBox","0 0 24 24");
+                icon.setAttribute("width","28");
+                icon.setAttribute("height","28");
+                const handset=document.createElementNS(ns,"path");
+                handset.setAttribute("fill","#fff");
+                handset.setAttribute("d","M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z");
+                icon.append(handset);
+                circle.append(icon);
+                call.setAttribute("aria-label",words[1]+" "+number.textContent);
+                call.replaceChildren(circle,number);
+                Object.assign(call.style,{display:"flex",flexWrap:"wrap",gap:"12px",justifyContent:"center",
+                    color:"#104e36",lineHeight:"1.35",padding:"4px 0",textDecoration:"none",marginTop:"16px"});
+                body.append(call);
+            }
+            if(r.can_edit===true && r.linked===false){
+                const edit=makeButton(editLabel[0],()=>editForm(r,data.photo));
+                Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
+                body.append(edit);
+            }
+        }
+        const editLabel=editWords[document.documentElement.lang] || editWords.uz;
+        let saving=false, editing=false, updatePreview=null;
+        dialog.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
+        function editForm(r,oldPhoto){
+            editing=true;
+            r={...r};
+            const form=node("form"), fields={}, before={};
+            form.style.textAlign="left";
+            const title=node("h2",editLabel[0]+" · "+relationLabel(r.relationship_type));
+            title.id="oila-card-title";
+            const crop=setupKinEditor(form,oldPhoto);
+            updatePreview=photo=>{
+                const bytes=jpegBytes(photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+                if(!bytes || bytes>MAX_PHOTO_BYTES || crop.value || saving || !form.isConnected)return;
+                oldPhoto=photo;
+                const preview=form.querySelector("#photo-preview");
+                preview.src=photo;
+                preview.hidden=false;
+                form.querySelector("#photo-placeholder").hidden=true;
+            };
+            const keys={surname:"Familiya",first_name:"Ism",patronymic:"Otasining ismi",birth_date:"Tuğilgan sana"};
+            if(r.status==="deceased") keys.death_date="Vafot etgan sana";
+            for(const [key,text] of Object.entries(keys)){
+                const label=node("label",relTranslate(text));
+                Object.assign(label.style,{display:"block",fontSize:"17px",margin:"10px 0"});
+                const field=node("input");
+                field.type=key.endsWith("_date")?"date":"text";
+                field.name=key;
+                field.required=key!=="patronymic" && key!=="death_date";
+                if(field.type==="date") field.max=new Date(Date.now()+18000000).toISOString().slice(0,10);
+                else field.maxLength=100;
+                field.value=r[key]??"";
+                before[key]=r[key];
+                fields[key]=field;
+                Object.assign(field.style,{display:"block",width:"100%",boxSizing:"border-box",fontSize:"17px",
+                    minWidth:"0",minHeight:"46px",marginTop:"4px",borderRadius:"10px",border:"1px solid #abbecd",padding:"8px"});
+                label.append(field);
+                form.append(label);
+            }
+            const msg=node("p");
+            msg.setAttribute("role","status");
+            msg.style.color="#a23b24";
+            const save=node("button",relTranslate("Saqlaş"),"primary-button");
+            save.type="submit";
+            Object.assign(save.style,{width:"100%",fontSize:"18px",minHeight:"50px"});
+            form.append(msg,save);
+            body.replaceChildren(title,form);
+            dialog.scrollTop=0;
+            close.textContent=relTranslate("Bekor qiliş");
+            form.addEventListener("submit",async e=>{
+                e.preventDefault();
+                e.stopPropagation();
+                if(saving || !active())return;
+                const changes=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim().normalize("NFC")||null]));
+                if(!relativeTestName(changes.first_name)||!relativeTestName(changes.surname)||
+                    !relativeTestName(changes.patronymic,true)||!validRelativeDate(changes.birth_date)||
+                    (changes.death_date && (!validRelativeDate(changes.death_date)||changes.death_date<changes.birth_date))){
+                    msg.textContent=editLabel[4];return;
+                }
+                saving=true;
+                save.disabled=close.disabled=true;
+                for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=true;
+                for(const f of Object.values(fields)) f.disabled=true;
+                msg.textContent=labels.loading;
+                try{
+                    let photo=null;
+                    if(crop.value){
+                        msg.textContent=photoLabels()[14];
+                        try{photo=await compressPhoto(crop.value);}
+                        catch{msg.textContent=photoLabels()[19];return;}
+                    }
+                    const data=await profileRequest("/api/relatives/edit",{person_id:r.person_id,before,changes});
+                    if(data.person?.person_id!==r.person_id || data.person.linked!==false ||
+                       !relativeEntryValid(data.person,scope))throw Error();
+                    if(!active())return;
+                    Object.assign(entry,data.person);
+                    redraw();
+                    kinImages.delete(entry);
+                    cardReceived.set(entry,performance.now());
+                    let outcome=null;
+                    data.photo=oldPhoto;
+                    if(photo){
+                        msg.textContent=photoLabels()[15];
+                        try{outcome=await sendKinPhoto(r.person_id,photo);data.photo=photo;entry.has_photo=true;}
+                        catch{outcome=17;}
+                    }
+                    if(!active())return;
+                    close.textContent=words[0];
+                    display(data.person,data);
+                    if(data.photo && outcome!==17)kinImages.set(entry,{group,photo:data.photo,at:performance.now()});
+                    const done=node("p",outcome?photoLabels()[outcome]:"✅ "+editLabel[1]);
+                    done.setAttribute("role","status");
+                    body.append(done);
+                    dialog.scrollTop=0;
+                }catch(error){
+                    const code=error.message;
+                    msg.textContent=code==="claim_pending"?editLabel[3]:
+                        ["invalid_relative","invalid_name","test_data_only","invalid_profile"].includes(code)?
+                        editLabel[4]:editLabel[2];
+                    if(["access_denied","profile_conflict","claim_pending"].includes(code))save.hidden=true;
+                }finally{
+                    saving=false;
+                    save.disabled=close.disabled=false;
+                    for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=false;
+                    for(const f of Object.values(fields)) f.disabled=false;
+                }
+            });
+        }
+        async function load(){
+            const fresh=performance.now()-(cardReceived.get(entry) ?? -Infinity)<30000;
+            const cached=kinImages.get(entry);
+            const photo=cached?.group===group && performance.now()-cached.at<30000 ? cached.photo : null;
+            // The verified list already supplies can_edit. Saving still requires fresh server checks.
+            display(fresh?entry:{...entry,phone:undefined,can_edit:false},fresh||photo?{photo}:null);
+            if(fresh && (photo || entry.has_photo===false) && !cached?.pending)return;
+            if(!fresh && entry.phone) body.append(node("p",labels.loading));
+            try{
+                const data=await requestKinCard(entry,scope);
+                if(!active())return;
+                if(editing){
+                    if(data.person?.can_edit===true && data.person.linked===false)updatePreview?.(data.photo);
+                    return;
+                }
+                if(data.person?.person_id!==entry.person_id || !relativeEntryValid(data.person,scope)) throw Error();
+                const changed=entry.phone!==data.person.phone;
+                delete entry.phone;
+                Object.assign(entry,data.person);
+                cardReceived.set(entry,performance.now());
+                if(changed) redraw?.();
+                display(data.person,data);
+            } catch {
+                if(!active() || editing)return;
+                cardReceived.delete(entry);
+                if(entry.phone){delete entry.phone; redraw?.();}
+                const error=node("h2",labels.unavailable);
+                error.id="oila-card-title";
+                body.replaceChildren(error,makeButton(labels.retry,load));
+            }
+        }
+        load();
+        dialog.showModal();
+    }
+
+    function initRelativeList(panel, add, scope) {
+        const labels = relativeLabels();
+        const search = panel.querySelector('input[type="search"]');
+        const status = panel.querySelector("p");
+        if (!search || !status) return null;
+        status.setAttribute("data-no-translate", "");
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        const list = node("div");
+        list.setAttribute("data-no-translate", "");
+        Object.assign(list.style, { display: "grid", gap: "10px", margin: "12px 0" });
+        const more = makeButton(labels.more, () => load(true), false);
+        const retry = makeButton(labels.retry, () => load(false), false);
+        const openSelf = navButton(labels.open_self, "profile");
+        for (const control of [more, retry, openSelf]) control.hidden = true;
+        for (const control of [list, more, retry, openSelf]) add.insertAdjacentElement("beforebegin", control);
+        let entries = [], cursor = null, busy = false, attempted = false;
+        let canAdd = false, selfRequired = false, failed = false;
+
+        function setText(text, error = false) {
+            if (status.textContent !== text) status.textContent = text;
+            status.style.color = error ? "#a23b24" : "";
+        }
+        function dateLabel(value) {
+            return value.split("-").reverse().join(".");
+        }
+        function draw() {
+            const needle = search.value.normalize("NFC").trim().toLocaleLowerCase();
+            list.replaceChildren();
+            const visible = entries.filter(r => {
+                const value = [r.surname, r.first_name, r.patronymic, relationLabel(r.relationship_type),
+                    r.birth_date].filter(Boolean).join(" ").normalize("NFC").toLocaleLowerCase();
+                return !needle || value.includes(needle);
+            });
+            for (const r of visible) {
+                const card = node("div");
+                Object.assign(card.style, { padding: "12px", borderRadius: "10px",
+                    background: "var(--background, #edf5fa)", border: "1px solid #dce8f0" });
+                const name = node("strong", [r.surname, r.first_name, r.patronymic].filter(Boolean).join(" "));
+                name.style.overflowWrap = "anywhere";
+                const relationship = node("p", relationLabel(r.relationship_type));
+                relationship.style.margin = "6px 0";
+                const date = node("p", relTranslate("Tuğilgan sana") + ": " + dateLabel(r.birth_date));
+                Object.assign(date.style, { margin: "6px 0 0", fontSize: "14px" });
+                const open = makeButton("",()=>openRelativeCard(panel,r,scope,draw),false);
+                open.className="oila-card-open";
+                open.setAttribute("aria-haspopup","dialog");
+                Object.assign(open.style,{display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",
+                    width:"100%",textAlign:"left",border:"none",padding:"4px",margin:"0",gap:"10px",
+                    background:"transparent",fontSize:"18px",color:"#193650",lineHeight:"1.35"});
+                const info=node("span");
+                info.style.minWidth="0";
+                const arrow=node("span","›");
+                arrow.setAttribute("aria-hidden","true");
+                Object.assign(arrow.style,{fontSize:"34px",color:"#246c98"});
+                info.append(name,relationship,date);
+                open.append(info,arrow);
+                card.append(open);
+                if (r.linked === true && r.status === "alive" && typeof r.phone === "string" &&
+                    TEST_PHONE.test(r.phone)) card.append(phoneLink(r.phone));
+                if (r.status === "deceased") {
+                    const death = node("p", "🕯 " + (r.death_date ?
+                        relTranslate("Vafot etgan sana") + ": " + dateLabel(r.death_date) :
+                        relTranslate("Vafot etgan")));
+                    Object.assign(death.style, { margin: "6px 0 0", fontSize: "14px" });
+                    info.append(death);
+                }
+                card.addEventListener("click",event=>{
+                    if (!event.target.closest("a,button")) open.click();
+                });
+                list.append(card);
+            }
+            setText(busy ? labels.loading : failed ? labels.unavailable : selfRequired ? labels.self_required :
+                !canAdd ? labels.no_add : entries.length === 0 ? labels.empty :
+                    visible.length === 0 ? labels.no_match : "", failed);
+            add.disabled = busy || !canAdd || failed;
+            more.hidden = cursor === null || failed;
+            more.disabled = busy;
+            retry.hidden = !failed;
+            retry.disabled = busy;
+            openSelf.hidden = !selfRequired;
+            search.disabled = busy || selfRequired || !attempted;
+        }
+        async function load(append) {
+            if (busy || !panel.isConnected || state !== 2 || !verifiedGroup) return;
+            if (append && cursor === null) return;
+            attempted = true;
+            busy = true;
+            failed = false;
+            draw();
+            try {
+                const first=append ? null : await firstKinPage(scope);
+                const data=first ? first.data : await profileRequest("/api/relatives/list",{scope,cursor});
+                if (!Array.isArray(data.relatives) || data.relatives.length > 12 ||
+                    !data.relatives.every(r => relativeEntryValid(r, scope)) ||
+                    typeof data.self_required !== "boolean" || typeof data.can_add !== "boolean" ||
+                    (data.nextCursor !== null && (typeof data.nextCursor !== "string" || !UUID_RELATIVE.test(data.nextCursor))) ||
+                    (append && data.nextCursor === cursor && cursor !== null)) throw new Error("invalid_result");
+                if (!panel.isConnected || state !== 2 || !verifiedGroup) return;
+                if (!append) entries = [];
+                const seen = new Set(entries.map(r => r.person_id));
+                for (const r of data.relatives) if (!seen.has(r.person_id)) {
+                    cardReceived.set(r,first?.received ?? performance.now()); seen.add(r.person_id); entries.push(r);
+                }
+                if(!append) setTimeout(()=>warmKinImages(data.relatives,panel,scope),0);
+                cursor = data.nextCursor;
+                selfRequired = data.self_required;
+                canAdd = data.can_add && !selfRequired;
+            } catch {
+                if (panel.isConnected) failed = true;
+            } finally {
+                busy = false;
+                if (panel.isConnected && state === 2 && verifiedGroup) draw();
+            }
+        }
+        search.addEventListener("input", draw);
+        add.disabled = true;
+        search.disabled = true;
+        return { sync() {
+            if (state !== 2 || !verifiedGroup) {
+                add.disabled = true;
+                search.disabled = true;
+                more.hidden = retry.hidden = openSelf.hidden = true;
+                panel.querySelector("dialog[open]")?.close();
+                // Clear results if the app no longer has a verified group.
+                if (entries.length || list.childNodes.length) list.replaceChildren();
+                entries = []; canAdd = false; cursor = null; selfRequired = false; attempted = false;
+                setText(state === 1 ? labels.loading : labels.group);
+                return;
+            }
+            if (!attempted && !busy) load(false);
+        } };
+    }
+
+    function renderRelatives() {
+        const content = document.getElementById("content");
+        if (!content) return;
+        const form = content.querySelector("#person-form");
+        if (form?.querySelector("#relationship-type")) {
+            const back = content.querySelector('button.back-button[data-page="family"], button.back-button[data-page="relatives"]');
+            const scope = back?.getAttribute("data-page") === "family" ? "family" : "extended";
+            let ui = relativeForms.get(form);
+            if (!ui) {
+                ui = initRelativeForm(form, scope);
+                if (ui) relativeForms.set(form, ui);
+            }
+            ui?.sync();
+            return;
+        }
+        const add = content.querySelector('button[data-page="add-family"], button[data-page="add-relative"]');
+        const panel = add?.closest(".panel");
+        if (!panel) return;
+        const scope = add.getAttribute("data-page") === "add-family" ? "family" : "extended";
+        let ui = relativeLists.get(panel);
+        if (!ui) {
+            ui = initRelativeList(panel, add, scope);
+            if (ui) relativeLists.set(panel, ui);
+        }
+        ui?.sync();
+    }
+
+    const claimLabels = {
+        uz:"Bu menman|Faqat sinov anketalari. Familiya, ism va tuğilgan sanani anketadagidek kiriting.|Qidiriş|Mos anketa topilmadi.|Bir neçta anketa topildi. Administratorga murojaat qiling.|Sörov yuboriş|Sörov kutilyapti. Yangi anketa yaratmang.|Sörovni bekor qiliş|Anketa boğlandi. Uni Men bölimida oçing.|Sörov rad etildi.|Sörov bekor qilindi.|Sizda anketa bor. Anketalar avtomatik birlaştirilmaydi.|Tasdiqlaş|Rad etiş|Telegram akkaunti kimga tegişli ekanini alohida tekşiring. Ismning özi yetarli emas.|Davom etiş|Ortga|Tekşirib bölmadi. Holatni yangilang.|Yangilaş|Sörovlar yöq.|Anketa yoki a’zo mavjud emas.|Sizning sörovingizni boşqa administrator tekşiradi.",
+        ru:"Это я|Только тестовые анкеты. Введи фамилию, имя и дату рождения точно как в анкете.|Найти|Совпадений нет.|Найдено несколько анкет. Обратись к администратору.|Отправить запрос|Запрос на рассмотрении. Пока не создавай новую анкету.|Отменить запрос|Анкета привязана. Открой её в разделе «Я».|Запрос отклонён.|Запрос отменён.|У тебя уже есть анкета. Автоматического объединения нет.|Подтвердить|Отклонить|Проверь отдельно, кому принадлежит аккаунт Telegram. Одного совпадения имени недостаточно.|Продолжить|Назад|Не удалось подтвердить результат. Обнови статус.|Обновить|Нет запросов.|Анкета или участник недоступны.|Твой запрос должен рассмотреть другой администратор.",
+        en:"This is me|Test profiles only. Enter the exact surname, first name and date of birth.|Find|No match.|Multiple matches. Contact an administrator.|Send request|Pending review. Do not create another profile.|Cancel request|Profile linked. Open it in Me.|Request declined.|Request cancelled.|You already have a profile. Profiles cannot be merged automatically.|Approve|Decline|Verify the Telegram account holder separately. A matching name is insufficient.|Continue|Back|Result unconfirmed. Refresh the status.|Refresh|No requests.|Profile or member unavailable.|Another administrator must review your request.",
+        tr:"Bu benim|Yalnızca test profilleri. Soyadı, adı ve doğum tarihini aynen girin.|Ara|Eşleşme yok.|Birden fazla sonuç var. Yöneticiye başvurun.|İstek gönder|Beklemede. Yeni profil oluşturmayın.|İsteği iptal et|Profil bağlandı. Ben bölümünü açın.|İstek reddedildi.|İstek iptal edildi.|Profiliniz var. Otomatik birleştirme yapılmaz.|Onayla|Reddet|Telegram hesabının sahibini ayrıca doğrulayın. İsim tek başına yeterli değildir.|Devam et|Geri|Sonuç doğrulanamadı. Durumu yenileyin.|Yenile|İstek yok.|Profil veya üye bulunamadı.|İsteğinizi başka bir yönetici incelemeli.",
+        kk:"Бұл менмін|Тек сынақ сауалнамалары. Тегін, атын және туған күнін дәл енгізіңіз.|Іздеу|Табылмады.|Бірнеше нәтиже бар. Әкімшіге жүгініңіз.|Сұрау жіберу|Қаралуда. Жаңа сауалнама жасамаңыз.|Сұрауды қайтару|Сауалнама байланыстырылды. Мен бөлімін ашыңыз.|Сұрау қабылданбады.|Сұрау қайтарылды.|Сауалнамаңыз бар. Автоматты біріктіру жоқ.|Растау|Қабылдамау|Telegram аккаунтының иесін бөлек тексеріңіз. Атының сәйкес келуі жеткіліксіз.|Жалғастыру|Артқа|Нәтиже расталмады. Күйін жаңартыңыз.|Жаңарту|Сұрау жоқ.|Сауалнама немесе қатысушы қолжетімсіз.|Сұрауыңызды басқа әкімші қарауы керек.",
+        az:"Bu mənəm|Yalnız sınaq anketləri. Soyadı, adı və doğum tarixini dəqiq daxil edin.|Axtar|Tapılmadı.|Bir neçə nəticə var. İnzibatçıya müraciət edin.|Sorğu göndər|Gözləmədədir. Yeni anket yaratmayın.|Sorğunu ləğv et|Anket bağlandı. Mən bölməsini açın.|Sorğu rədd edildi.|Sorğu ləğv edildi.|Anketiniz var. Avtomatik birləşdirmə yoxdur.|Təsdiqlə|Rədd et|Telegram hesabının sahibini ayrıca yoxlayın. Təkcə ad kifayət deyil.|Davam et|Geri|Nəticə təsdiqlənmədi. Statusu yeniləyin.|Yenilə|Sorğu yoxdur.|Anket və ya üzv əlçatan deyil.|Sorğunuzu başqa inzibatçı yoxlamalıdır.",
+        tg:"Ин манам|Танҳо саволномаҳои санҷишӣ. Насаб, ном ва санаи таваллудро айнан ворид кунед.|Ҷустуҷӯ|Ёфт нашуд.|Чанд натиҷа ёфт шуд. Ба маъмур муроҷиат кунед.|Фиристодани дархост|Дар ҳоли баррасӣ. Саволномаи нав насозед.|Бекор кардани дархост|Саволнома пайваст шуд. Бахши Манро кушоед.|Дархост рад шуд.|Дархост бекор шуд.|Шумо саволнома доред. Якҷоякунии худкор нест.|Тасдиқ|Рад кардан|Соҳиби ҳисоби Telegram-ро алоҳида санҷед. Танҳо ном кофӣ нест.|Идома|Бозгашт|Натиҷа тасдиқ нашуд. Ҳолатро нав кунед.|Нав кардан|Дархост нест.|Саволнома ё узв дастрас нест.|Дархости шуморо маъмури дигар бояд баррасӣ кунад."
+    };
+    const claimScreens = new WeakMap();
+    function initClaims(mine, review) {
+        const t=(claimLabels[document.documentElement.lang] || claimLabels.uz).split("|");
+        const labels=relativeLabels();
+        const heading=mine.querySelector("h2").textContent;
+        const status=node("p"), area=node("div"), queue=node("div");
+        status.setAttribute("role","status");
+        for (const panel of [mine,review]) panel.setAttribute("data-no-translate","");
+        review.replaceChildren(node("h2",heading),queue);
+        review.hidden=true;
+        let busy=false,started=false;
+        const ready=()=>mine.isConnected && state===2 && !!verifiedGroup;
+        const api=(method,data)=>profileRequest("/api/claims/"+method,data);
+        const refresh=makeButton(t[18],()=>run(load),false);
+        mine.replaceChildren(node("h2",t[0]),refresh,status,area);
+        function button(text,action,primary=true){
+            const b=makeButton(text,()=>run(action),primary);
+            b.style.margin="6px 8px 6px 0";
+            return b;
+        }
+        async function run(task){
+            if(busy || !ready()) return;
+            busy=true;
+            mine.inert=review.inert=true;
+            status.textContent=labels.loading;
+            try {
+                const message=await task();
+                if(ready()) status.textContent=message || "";
+            } catch(e){
+                if(ready()){
+                    status.textContent=({claim_self_profile_exists:t[11],claim_ambiguous:t[4],
+                        invalid_name:labels.test_name,test_data_only:labels.test_name,invalid_date:labels.invalid,
+                        claim_target_unavailable:t[20],claim_requester_inactive:t[20],pending_claim_exists:t[6],
+                        access_denied:labels.group})[e.message] || t[17];
+                    if(task!==search){area.replaceChildren();queue.replaceChildren();review.hidden=true;}
+                }
+            } finally { busy=false; mine.inert=review.inert=false; }
+        }
+        const inputs=[];
+        function showSearch(){
+            inputs.length=0;
+            area.append(node("p",t[1]));
+            for(const [i,name] of ["Familiya","Ism","Tuğilgan sana"].entries()){
+                const label=node("label",relTranslate(name));
+                const field=node("input");
+                field.type=i===2?"date":"text";
+                field.autocomplete="off";field.required=true;
+                if(i!==2) field.maxLength=100;
+                inputs.push(field);label.append(field);area.append(label);
+            }
+            area.append(button(t[2],search));
+        }
+        async function search(){
+            const [surname,first_name,birth_date]=inputs.map(x=>x.value.trim().normalize("NFC"));
+            if(!relativeTestName(surname)||!relativeTestName(first_name))return labels.test_name;
+            if(!validRelativeDate(birth_date))return labels.invalid;
+            const {targetId}=await api("search",{surname,first_name,birth_date});
+            if(!ready() || targetId===null)return t[3];
+            if(!UUID_RELATIVE.test(targetId))throw Error();
+            area.replaceChildren(node("strong",surname+" "+first_name),node("p",birth_date),
+                button(t[5],async()=>{
+                    const result=await api("submit",{targetId});
+                    if(!["pending","approved"].includes(result.status))throw Error();
+                    return load();
+                }),button(t[16],load,false));
+        }
+        function decide(id,decision){
+            return async()=>{
+                const result=await api("decide",{requestId:id,decision});
+                if(result.requestId!==id || result.status!==decision)throw Error();
+                return load();
+            };
+        }
+        async function page(cursor=null){
+            const data=await api("review",{cursor});
+            if(!ready())return;
+            if(!Array.isArray(data.claims)||data.claims.length>8 ||
+                (data.nextCursor!==null && !UUID_RELATIVE.test(data.nextCursor)))throw Error();
+            if(!cursor)queue.replaceChildren();
+            if(!cursor && !data.claims.length)queue.append(node("p",t[19]));
+            for(const r of data.claims){
+                if(!UUID_RELATIVE.test(r.requestId)||!Number.isSafeInteger(r.requesterId))throw Error();
+                const card=node("div"),controls=node("div");
+                Object.assign(card.style,{borderTop:"1px solid #cbd9e2",padding:"12px 0",overflowWrap:"anywhere"});
+                const name=node("bdi",String(r.requesterName||"").replace(/[\p{Cc}\p{Cf}]/gu,""));
+                const account=node("p","Telegram ID "+r.requesterId);
+                const target=r.target ? [r.target.surname,r.target.first_name,r.target.birth_date].join(" ") : t[20];
+                card.append(node("strong",target),account,name,controls);
+                function choices(){
+                    controls.replaceChildren();
+                    if(r.own){controls.append(node("p",t[21]));return;}
+                    if(r.canApprove && r.target)controls.append(button(t[12],()=>{
+                        controls.replaceChildren(node("p",t[14]),button(t[15],decide(r.requestId,"approved")),
+                            button(t[16],choices,false));
+                    }));
+                    else if(r.target)controls.append(node("p",t[20]));
+                    controls.append(button(t[13],decide(r.requestId,"rejected"),false));
+                }
+                choices();queue.append(card);
+            }
+            if(data.nextCursor){
+                const more=button(labels.more,()=>{more.remove();return page(data.nextCursor);},false);
+                queue.append(more);
+            }
+        }
+        async function load(){
+            area.replaceChildren();queue.replaceChildren();review.hidden=true;
+            const data=await api("mine");
+            if(!ready())return;
+            const claim=data.claim;
+            if(claim){
+                const index={pending:6,approved:8,rejected:9,cancelled:10}[claim.status];
+                if(!index || !UUID_RELATIVE.test(claim.requestId))throw Error();
+                area.append(node("p",t[index]));
+                if(claim.status==="pending")area.append(button(t[7],decide(claim.requestId,"cancelled"),false));
+                if(claim.status==="approved")area.append(navButton(labels.open_self,"profile"));
+            }
+            if(!claim || ["rejected","cancelled"].includes(claim.status)){
+                const own=await profileRequest("/api/profile/get",{includePhone:false,includePhoto:false});
+                if(!ready())return;
+                if(own.profile===null)showSearch();
+                else area.append(node("p",t[11]));
+            }
+            if(data.canReview===true){
+                review.hidden=false;
+                try{await page();}catch{queue.replaceChildren(node("p",t[17]));}
+            }
+        }
+        return {sync(){
+            if(!ready()){
+                started=false;review.hidden=true;
+                if(area.childNodes.length)area.replaceChildren();
+                if(queue.childNodes.length)queue.replaceChildren();
+                const text=state===1?labels.loading:labels.group;
+                if(status.textContent!==text)status.textContent=text;
+            } else if(!started&&!busy){started=true;run(load);}
+        }};
+    }
+    function renderClaims(){
+        const main=document.getElementById("content");
+        if(!main?.querySelector(':scope > button.back-button[data-page="profile"]'))return;
+        const panels=main.querySelectorAll(":scope > .panel");
+        if(panels.length!==2 || !panels[0].querySelector("h2") || !panels[1].querySelector("h2"))return;
+        let ui=claimScreens.get(panels[0]);
+        if(!ui){ui=initClaims(panels[0],panels[1]);claimScreens.set(panels[0],ui);}
+        ui.sync();
+    }
+
+    function render() {
+        for (const p of document.querySelectorAll("#content .panel p")) {
+            if (["Telefon raqamlari yaşirilgan.", "Номера телефонов скрыты.", "Telefon numaraları gizlidir.", "Phone numbers are hidden.", "Телефон нөмірлері жасырылған.", "Telefon nömrələri gizlədilib.", "Рақамҳои телефон пинҳонанд."].includes(p.textContent.trim())) {
+                p.setAttribute("data-no-translate","");
+                p.textContent = shareText()[1];
+            }
+        }
+        renderHome();
+        renderAdminPanel();
+        renderSelfProfile();
+        renderRelatives();
+        renderClaims();
+    }
+
+    async function verify() {
+        forgetKinPages();
+        verifiedGroup = null;
+        groupError = null;
+        const initData = window.Telegram?.WebApp?.initData;
+        if (typeof initData !== "string" || !initData) {
+            state = 0;
+            render();
+            return false;
+        }
+
+        state = 1;
+        render();
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ initData }),
+                credentials: "omit",
+                cache: "no-store",
+                referrerPolicy: "no-referrer",
+                redirect: "error",
+                signal: controller.signal
+            });
+            if (response.status === 401 || response.status === 403) {
+                state = 3;
+                return false;
+            }
+            if (!response.ok) {
+                state = 4;
+                return false;
+            }
+            const data = await response.json();
+            state = data.authenticated === true ? 2 : 3;
+            if (state === 2) {
+                if (typeof data.group?.name === "string" && data.group.name &&
+                    ["owner", "admin", "member"].includes(data.group.role)) {
+                    verifiedGroup = { name: data.group.name, role: data.group.role };
+                    warmKinPage("family");
+                } else if (data.group_error) {
+                    groupError = data.group_error;
+                }
+            }
+            return state === 2;
+        } catch {
+            state = 4;
+            return false;
+        } finally {
+            clearTimeout(timeout);
+            render();
+        }
+    }
+
+    function start() {
+        // The indicator is informational only; all permissions must be checked on the server.
+        const main = document.getElementById("content");
+        if (main) {
+            new MutationObserver(render).observe(main, { childList: true, subtree: true });
+        }
+        new MutationObserver(render).observe(document.documentElement, {
+            attributes: true, attributeFilter: ["lang"]
+        });
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();});
+        window.addEventListener("pagehide",forgetKinPages);
+        document.getElementById("menu-toggle")?.addEventListener("click",event=>{
+            if(event.currentTarget.getAttribute("aria-expanded")!=="true")return;
+            if(!main?.querySelector('[data-page="add-family"]'))warmKinPage("family");
+            if(!main?.querySelector('[data-page="add-relative"]'))warmKinPage("extended");
+        });
+        verify();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start, { once: true });
+    } else {
+        start();
+    }
+})();
