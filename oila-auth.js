@@ -228,7 +228,7 @@
                 button.disabled = busy || (targetRole === "admin" && !entry.eligible);
                 card.append(name,node("div","ID "+entry.id),role);
                 if(owner && (entry.active!==false || entry.role==="admin"))card.append(button);
-                if(entry.joined===true && typeof entry.active==="boolean" && (owner || entry.active)){
+                if((entry.joined===true || (owner && entry.departed===true && entry.active===true)) && typeof entry.active==="boolean" && (owner || entry.active)){
                     const active=!entry.active;
                     const caption=access[active?1:0];
                     const toggle=makeButton((active?"🔓 ":"❄️ ")+caption,async()=>{
@@ -377,7 +377,7 @@
     }
     async function profileRequest(path,payload={}){
         const writing=["/api/profile/save","/api/profile/photo/save","/api/relatives/add",
-            "/api/relatives/edit","/api/relatives/photo/save","/api/claims/submit","/api/claims/decide"].includes(path);
+            "/api/relatives/edit","/api/relatives/photo/save","/api/claims/submit","/api/claims/recover","/api/claims/decide"].includes(path);
         if(writing){kinWrites++;forgetKinPages();}
         try{return await sendProfileRequest(path,payload);}
         finally{if(writing){kinWrites--;forgetKinPages();}}
@@ -1798,7 +1798,17 @@
         tg:"Ин манам|Танҳо саволномаҳои санҷишӣ. Насаб, ном ва санаи таваллудро айнан ворид кунед.|Ҷустуҷӯ|Ёфт нашуд.|Чанд натиҷа ёфт шуд. Ба маъмур муроҷиат кунед.|Фиристодани дархост|Дар ҳоли баррасӣ. Саволномаи нав насозед.|Бекор кардани дархост|Саволнома пайваст шуд. Бахши Манро кушоед.|Дархост рад шуд.|Дархост бекор шуд.|Шумо саволнома доред. Якҷоякунии худкор нест.|Тасдиқ|Рад кардан|Соҳиби ҳисоби Telegram-ро алоҳида санҷед. Танҳо ном кофӣ нест.|Идома|Бозгашт|Натиҷа тасдиқ нашуд. Ҳолатро нав кунед.|Нав кардан|Дархост нест.|Саволнома ё узв дастрас нест.|Дархости шуморо маъмури дигар бояд баррасӣ кунад."
     };
     const claimScreens = new WeakMap();
+    const recoveryLabels={
+        uz:["Eski akkauntga kira olmayman","Eski akkaunt muzlatilgan bölişi kerak. Guruh egasiga tiklaş sörovini yuborasizmi?","Anketani tiklaş","Şaxsini boşqa yöl bilan tekşiring. Eski akkaunt yopiq qoladi. Telefon raqami öçiriladi. Anketa, surat va qarindoşlar yangi akkauntga ötadi.","Şaxsini tekşirdim. Ötkaziş","24 soat içida tasdiqlaş kerak. Muddat ötsa, sörovni bekor qilib qayta yuboring."],
+        ru:["Нет доступа к старому аккаунту","Старый аккаунт должен быть заморожен. Отправить владельцу запрос на восстановление?","Восстановление анкеты","Проверь личность другим способом. Старый аккаунт останется заблокирован, номер в анкете будет очищен. Анкета, фото и связи перейдут новому аккаунту.","Личность проверена. Перенести","На подтверждение есть 24 часа. После этого отмени запрос и подай новый."],
+        en:["Lost access to my old account","The old account must be frozen. Send a recovery request to the group owner?","Profile recovery","Verify identity separately. The old account stays blocked. The phone number is cleared. The profile, photo and relationships move to the new account.","Identity verified. Transfer","Approval expires in 24 hours. Cancel and resubmit after expiry."],
+        tr:["Eski hesabıma erişemiyorum","Eski hesap dondurulmuş olmalı. Grup sahibine istek gönderilsin mi?","Profil kurtarma","Kimliği başka yoldan doğrulayın. Eski hesap kapalı kalır. Numara silinir. Profil, fotoğraf ve ilişkiler aktarılır.","Kimliği doğruladım. Aktar","24 saat içinde onaylanmazsa iptal edip yeniden gönderin."],
+        az:["Köhnə hesabıma girə bilmirəm","Köhnə hesab dondurulmalıdır. Qrup sahibinə sorğu göndərilsin?","Profilin bərpası","Şəxsiyyəti ayrıca yoxlayın. Köhnə hesab bağlı qalır. Nömrə silinir. Profil, şəkil və əlaqələr köçürülür.","Şəxsiyyəti yoxladım. Köçür","24 saat keçdikdən sonra sorğunu ləğv edib yenidən göndərin."],
+        kk:["Ескі аккаунтыма кіре алмаймын","Ескі аккаунт бұғатталуы керек. Топ иесіне сұрау жіберілсін бе?","Профильді қалпына келтіру","Жеке басын басқа жолмен тексеріңіз. Ескі аккаунт бұғаттаулы қалады. Нөмір өшіріледі. Профиль, сурет және байланыстар көшіріледі.","Тексердім. Көшіру","24 сағат өтсе, сұрауды тоқтатып қайта жіберіңіз."],
+        tg:["Ба ҳисоби пешина даромада наметавонам","Ҳисоби пешина бояд баста бошад. Ба соҳиби гурӯҳ дархост фиристем?","Барқарор кардани профил","Шахсиятро алоҳида санҷед. Ҳисоби пешина баста мемонад. Рақам пок мешавад. Профил, акс ва робитаҳо мегузаранд.","Шахсиятро санҷидам. Интиқол","Баъди 24 соат дархостро бекор карда аз нав фиристед."]
+    };
     function initClaims(mine, review) {
+        const rec=recoveryLabels[document.documentElement.lang]||recoveryLabels.uz;
         const t=(claimLabels[document.documentElement.lang] || claimLabels.uz).split("|");
         const labels=relativeLabels();
         const heading=mine.querySelector("h2").textContent;
@@ -1831,7 +1841,7 @@
                         invalid_name:labels.test_name,test_data_only:labels.test_name,invalid_date:labels.invalid,
                         claim_target_unavailable:t[20],claim_requester_inactive:t[20],pending_claim_exists:t[6],
                         access_denied:labels.group})[e.message] || t[17];
-                    if(task!==search){area.replaceChildren();queue.replaceChildren();review.hidden=true;}
+                    if(task!==search && task!==recover){area.replaceChildren();queue.replaceChildren();review.hidden=true;}
                 }
             } finally { busy=false; mine.inert=review.inert=false; }
         }
@@ -1848,6 +1858,16 @@
                 inputs.push(field);label.append(field);area.append(label);
             }
             area.append(button(t[2],search));
+            if(verifiedGroup?.role!=="owner")area.append(button(rec[0],recover,false));
+        }
+        async function recover(){
+            const [surname,first_name,birth_date]=inputs.map(x=>x.value.trim().normalize("NFC"));
+            if(!relativeTestName(surname)||!relativeTestName(first_name))return labels.test_name;
+            if(!validRelativeDate(birth_date))return labels.invalid;
+            if(!await confirmChange(rec[1]) || !ready())return;
+            const result=await api("recover",{surname,first_name,birth_date});
+            if(result.status!=="pending")throw Error();
+            return load();
         }
         async function search(){
             const [surname,first_name,birth_date]=inputs.map(x=>x.value.trim().normalize("NFC"));
@@ -1863,9 +1883,10 @@
                     return load();
                 }),button(t[16],load,false));
         }
-        function decide(id,decision){
+        function decide(id,decision,recovery=null){
             return async()=>{
-                const result=await api("decide",{requestId:id,decision});
+                const result=await api("decide",{requestId:id,decision,...(recovery?
+                    {confirmRecovery:true,oldId:recovery.recoveryFrom,newId:recovery.requesterId}:{})});
                 if(result.requestId!==id || result.status!==decision)throw Error();
                 return load();
             };
@@ -1884,12 +1905,18 @@
                 const name=node("bdi",String(r.requesterName||"").replace(/[\p{Cc}\p{Cf}]/gu,""));
                 const account=node("p","Telegram ID "+r.requesterId);
                 const target=r.target ? [r.target.surname,r.target.first_name,r.target.birth_date].join(" ") : t[20];
+                const restoring=Number.isSafeInteger(r.recoveryFrom) && r.recoveryFrom>0;
+                if(restoring){
+                    if(verifiedGroup.role!=="owner")throw Error();
+                    card.append(node("h3","🔐 "+rec[2]),node("p","Telegram ID "+r.recoveryFrom+" → "+r.requesterId),node("p",rec[5]));
+                }
                 card.append(node("strong",target),account,name,controls);
                 function choices(){
                     controls.replaceChildren();
                     if(r.own){controls.append(node("p",t[21]));return;}
                     if(r.canApprove && r.target)controls.append(button(t[12],()=>{
-                        controls.replaceChildren(node("p",t[14]),button(t[15],decide(r.requestId,"approved")),
+                        controls.replaceChildren(node("p",restoring?rec[3]:t[14]),
+                            button(restoring?rec[4]:t[15],decide(r.requestId,"approved",restoring?r:null)),
                             button(t[16],choices,false));
                     }));
                     else if(r.target)controls.append(node("p",t[20]));
@@ -1911,6 +1938,7 @@
                 const index={pending:6,approved:8,rejected:9,cancelled:10}[claim.status];
                 if(!index || !UUID_RELATIVE.test(claim.requestId))throw Error();
                 area.append(node("p",t[index]));
+                if(claim.status==="pending" && claim.recovery)area.append(node("p",rec[5]));
                 if(claim.status==="pending")area.append(button(t[7],decide(claim.requestId,"cancelled"),false));
                 if(claim.status==="approved")area.append(navButton(labels.open_self,"profile"));
             }
