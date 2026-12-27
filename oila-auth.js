@@ -1102,6 +1102,15 @@
         kk:["Жабу","Қоңырау шалу","Фото жүктелмеді."]
     };
     // Only reuse the contact already rendered in this verified list, briefly.
+    const editWords={
+        uz:["Tahrirlaş","Özgarişlar saqlandi.","Anketani qayta oçing.","Boğlaniş sörovi kutilyapti.","Ism va familiya Sinov yoki Test bilan boşlansin. Sanalarni tekşiring."],
+        ru:["Редактировать","Изменения сохранены.","Откройте анкету заново.","Сначала рассмотрите запрос на привязку.","Начните ФИО с Sinov или Test. Проверьте даты."],
+        en:["Edit","Changes saved.","Reopen the profile.","A link request is pending.","Start names with Sinov or Test. Check the dates."],
+        tr:["Düzenle","Kaydedildi.","Profili yeniden açın.","Bağlantı isteği bekliyor.","Adlar Sinov veya Test ile başlamalı. Tarihleri kontrol edin."],
+        az:["Redaktə et","Yadda saxlanıldı.","Profili yenidən açın.","Sorğu gözləyir.","Adlar Sinov və ya Test ilə başlamalıdır. Tarixləri yoxlayın."],
+        kk:["Өңдеу","Сақталды.","Профильді қайта ашыңыз.","Өтінім қаралуда.","Аты-жөнді Sinov немесе Test деп бастаңыз. Күндерді тексеріңіз."],
+        tg:["Таҳрир","Сабт шуд.","Саволномаро дубора кушоед.","Дархост дар интизор аст.","Номҳоро бо Sinov ё Test оғоз кунед. Санаҳоро санҷед."]
+    };
     const cardReceived = new WeakMap();
     function openRelativeCard(panel,entry,scope,redraw) {
         if (!panel.isConnected || !verifiedGroup || state !== 2 || panel.querySelector("dialog[open]")) return;
@@ -1174,6 +1183,88 @@
                     color:"#104e36",lineHeight:"1.35",padding:"4px 0",textDecoration:"none",marginTop:"16px"});
                 body.append(call);
             }
+            if(data.person && r.can_edit===true && r.linked===false){
+                const edit=makeButton(editLabel[0],()=>editForm(r));
+                Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
+                body.append(edit);
+            }
+        }
+        const editLabel=editWords[document.documentElement.lang] || editWords.uz;
+        let saving=false;
+        dialog.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
+        function editForm(r){
+            const form=node("form"), fields={}, before={};
+            form.style.textAlign="left";
+            const title=node("h2",editLabel[0]+" · "+relationLabel(r.relationship_type));
+            title.id="oila-card-title";
+            const keys={surname:"Familiya",first_name:"Ism",patronymic:"Otasining ismi",birth_date:"Tuğilgan sana"};
+            if(r.status==="deceased") keys.death_date="Vafot etgan sana";
+            for(const [key,text] of Object.entries(keys)){
+                const label=node("label",relTranslate(text));
+                Object.assign(label.style,{display:"block",fontSize:"17px",margin:"10px 0"});
+                const field=node("input");
+                field.type=key.endsWith("_date")?"date":"text";
+                field.name=key;
+                field.required=key!=="patronymic" && key!=="death_date";
+                if(field.type==="date") field.max=new Date(Date.now()+18000000).toISOString().slice(0,10);
+                else field.maxLength=100;
+                field.value=r[key]??"";
+                before[key]=r[key];
+                fields[key]=field;
+                Object.assign(field.style,{display:"block",width:"100%",boxSizing:"border-box",fontSize:"17px",
+                    minWidth:"0",minHeight:"46px",marginTop:"4px",borderRadius:"10px",border:"1px solid #abbecd",padding:"8px"});
+                label.append(field);
+                form.append(label);
+            }
+            const msg=node("p");
+            msg.setAttribute("role","status");
+            msg.style.color="#a23b24";
+            const save=node("button",relTranslate("Saqlaş"),"primary-button");
+            save.type="submit";
+            Object.assign(save.style,{width:"100%",fontSize:"18px",minHeight:"50px"});
+            form.append(msg,save);
+            body.replaceChildren(title,form);
+            dialog.scrollTop=0;
+            close.textContent=relTranslate("Bekor qiliş");
+            form.addEventListener("submit",async e=>{
+                e.preventDefault();
+                e.stopPropagation();
+                if(saving || !active())return;
+                const changes=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim().normalize("NFC")||null]));
+                if(!relativeTestName(changes.first_name)||!relativeTestName(changes.surname)||
+                    !relativeTestName(changes.patronymic,true)||!validRelativeDate(changes.birth_date)||
+                    (changes.death_date && (!validRelativeDate(changes.death_date)||changes.death_date<changes.birth_date))){
+                    msg.textContent=editLabel[4];return;
+                }
+                saving=true;
+                save.disabled=close.disabled=true;
+                for(const f of Object.values(fields)) f.disabled=true;
+                msg.textContent=labels.loading;
+                try{
+                    const data=await profileRequest("/api/relatives/edit",{person_id:r.person_id,before,changes});
+                    if(data.person?.person_id!==r.person_id || data.person.linked!==false ||
+                       !relativeEntryValid(data.person,scope))throw Error();
+                    if(!active())return;
+                    Object.assign(entry,data.person);
+                    redraw();
+                    close.textContent=words[0];
+                    display(data.person,data);
+                    const done=node("p","✅ "+editLabel[1]);
+                    done.setAttribute("role","status");
+                    body.append(done);
+                    dialog.scrollTop=0;
+                }catch(error){
+                    const code=error.message;
+                    msg.textContent=code==="claim_pending"?editLabel[3]:
+                        ["invalid_relative","invalid_name","test_data_only","invalid_profile"].includes(code)?
+                        editLabel[4]:editLabel[2];
+                    if(["access_denied","profile_conflict","claim_pending"].includes(code))save.hidden=true;
+                }finally{
+                    saving=false;
+                    save.disabled=close.disabled=false;
+                    for(const f of Object.values(fields)) f.disabled=false;
+                }
+            });
         }
         async function load(){
             const fresh=performance.now()-(cardReceived.get(entry) ?? -Infinity)<30000;
