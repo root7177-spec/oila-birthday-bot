@@ -156,6 +156,96 @@
         }
     }
 
+    const trashWords={
+        uz:"Savatcha|Öçirişga sörov yuboriş|Sörov yuborildi. Anketa tasdiqlangunga qadar röyxatda qoladi.|Sörovlar|Savatchaga ötkaziş|Rad etiş|Tiklaş|kun qoldi|Böş|Anketa boğlangan, özgargan yoki boşqa aloqalari bor. Sörovni tekşiring.|30 kundan keyin anketa va surat butunlay öçiriladi.|Boşqa administrator tasdiqlaşi kerak.|Surat|Muddat tugadi",
+        ru:"Корзина|Запросить удаление|Заявка отправлена. До подтверждения анкета остаётся в списке.|Заявки|В корзину|Отклонить|Восстановить|дн. осталось|Пусто|Проверьте привязку, изменения анкеты и другие связи.|Через 30 дней анкета и фото будут удалены окончательно.|Нужно решение другого администратора.|Фото|Срок истёк",
+        en:"Trash|Request removal|Requested. The profile stays until approval.|Requests|Move to trash|Reject|Restore|days left|Empty|Check identity links, changes and other relationships.|The profile and photo will be permanently removed after 30 days.|Another administrator must approve.|Photo|Expired",
+        tr:"Çöp kutusu|Silme talebi gönder|Talep gönderildi. Onaya kadar profil kalır.|Talepler|Çöpe taşı|Reddet|Geri yükle|gün kaldı|Boş|Bağlantıları ve değişiklikleri kontrol edin.|Profil ve fotoğraf 30 gün sonra kalıcı olarak silinir.|Başka bir yönetici onaylamalı.|Fotoğraf|Süre doldu",
+        az:"Səbət|Silinmə sorğusu|Sorğu göndərildi. Təsdiqə qədər profil qalır.|Sorğular|Səbətə at|Rədd et|Bərpa et|gün qalıb|Boş|Əlaqələri və dəyişiklikləri yoxlayın.|Profil və şəkil 30 gündən sonra silinir.|Başqa idarəçi təsdiqləməlidir.|Şəkil|Vaxt bitdi",
+        kk:"Себет|Өшіруге өтініш беру|Өтініш жіберілді. Расталғанша профиль қалады.|Өтініштер|Себетке салу|Қабылдамау|Қалпына келтіру|күн қалды|Бос|Байланыстар мен өзгерістерді тексеріңіз.|30 күннен кейін профиль мен фото жойылады.|Басқа әкімші растауы керек.|Фото|Мерзімі өтті",
+        tg:"Сабад|Дархости ҳазф|Дархост фиристода шуд. То тасдиқ профил мемонад.|Дархостҳо|Ба сабад|Рад кардан|Барқарор кардан|рӯз монд|Холӣ|Робитаҳо ва тағйиротро санҷед.|Баъди 30 рӯз профил ва акс ҳазф мешаванд.|Маъмури дигар бояд тасдиқ кунад.|Акс|Муҳлат гузашт"
+    };
+    function trashLabels(){return (trashWords[document.documentElement.lang]||trashWords.uz).split("|");}
+    async function trashCall(action,id=null){
+        try{return await profileRequest("/api/trash",{action,id});}
+        finally{if(action==="approve"||action==="restore"){forgetKinPages();kinImages=new WeakMap();}}
+    }
+    function renderTrash(){
+        const admin=document.getElementById("oila-admin-panel");
+        const old=document.getElementById("oila-trash");
+        if(!admin||state!==2||!["owner","admin"].includes(verifiedGroup?.role)){old?.remove();return;}
+        if(old && old.dataset.lang===admin.dataset.lang)return;
+        old?.remove();
+        const t=trashLabels(),labels=relativeLabels();
+        const box=node("details","","panel");
+        box.id="oila-trash";box.dataset.lang=admin.dataset.lang;
+        box.setAttribute("data-no-translate","");
+        const title=node("summary","🗑️ "+t[0]);
+        Object.assign(title.style,{fontSize:"20px",fontWeight:"600",padding:"12px 0",cursor:"pointer"});
+        const info=node("p"),list=node("div"),more=makeButton(labels.more,()=>load(cursor),false);
+        const refresh=makeButton((adminText[document.documentElement.lang]||adminText.uz)[2],()=>load(null),false);
+        info.setAttribute("role","status");more.hidden=true;
+        box.append(title,refresh,info,list,more);admin.after(box);
+        let busy=false,cursor=null;
+        function show(r){
+            const card=node("section");
+            Object.assign(card.style,{borderTop:"1px solid #cad9e4",padding:"14px 0",overflowWrap:"anywhere"});
+            const days=r.expires?Math.ceil((Date.parse(r.expires)-Date.now())/86400000):0;
+            const stamp=new Date(r.date).toLocaleDateString();
+            card.append(node("strong",r.name),node("p",r.birthday.split("-").reverse().join(".")+" · ID "+r.requester),
+                node("p",r.expires?stamp+" · "+(days>0?days+" "+t[7]:t[13]):t[3]+" · "+stamp));
+            const controls=node("div");
+            Object.assign(controls.style,{display:"grid",gap:"8px"});
+            if(r.photo){
+                const photo=makeButton("📷 "+t[12],async()=>{
+                    photo.disabled=true;
+                    try{
+                        const data=await trashCall("photo",r.id);
+                        if(!jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4))throw Error();
+                        const image=node("img");image.src=data.photo;image.alt=r.name;
+                        Object.assign(image.style,{width:"104px",height:"104px",borderRadius:"50%"});
+                        photo.replaceWith(image);
+                    }catch{photo.disabled=false;info.textContent=labels.unavailable;}
+                },false);
+                controls.append(photo);
+            }
+            function action(key,i){
+                controls.append(makeButton(t[i],async()=>{
+                    if(busy)return;
+                    busy=true;list.inert=true;
+                    let reload=false;
+                    try{
+                        if(!await confirmChange(t[i]+"?\n"+r.name+" · "+r.birthday+(key==="approve"?"\n"+t[10]:""))||!box.isConnected)return;
+                        info.textContent=labels.loading;
+                        const result=await trashCall(key,r.id);
+                        reload=result.done===true;
+                    }catch(e){info.textContent=["changed","dependent"].includes(e.message)?t[9]:labels.unavailable;}
+                    finally{busy=false;list.inert=false;}
+                    if(reload && box.isConnected)load(null);
+                },key!=="reject"));
+            }
+            if(!r.expires){
+                if(r.canApprove)action("approve",4);else controls.append(node("p",t[11]));
+                action("reject",5);
+            }else if(days>0)action("restore",6);
+            card.append(controls);list.append(card);
+        }
+        async function load(after){
+            if(busy||!box.open)return;
+            busy=true;info.textContent=labels.loading;more.disabled=true;
+            if(!after){list.replaceChildren();more.hidden=true;}
+            try{
+                const data=await trashCall("list",after);
+                if(!box.isConnected||!box.open)return;
+                data.tickets.forEach(show);
+                info.textContent=list.childElementCount?"":t[8];
+                cursor=data.next;more.hidden=!cursor;
+            }catch{info.textContent=labels.unavailable;}
+            finally{busy=false;more.disabled=false;}
+        }
+        box.addEventListener("toggle",()=>{if(box.open)load(null);else list.replaceChildren();});
+    }
+
     function renderAdminPanel() {
         const anchor = document.getElementById("interface-language")?.closest(".panel");
         const existing = document.getElementById("oila-admin-panel");
@@ -1482,6 +1572,23 @@
                 const edit=makeButton(editLabel[0],()=>editForm(r,data.photo));
                 Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
                 body.append(edit);
+                const t=trashLabels();
+                const ask=makeButton(t[1],async()=>{
+                    if(saving||!active())return;
+                    if(!await confirmChange(t[1]+"?\n"+r.surname+" "+r.first_name+" · "+r.birth_date)||!active()||!ask.isConnected)return;
+                    ask.disabled=true;
+                    try{
+                        const res=await trashCall("request",r.person_id);
+                        if(!res.done)throw Error();
+                        entry.removalRequested=true;
+                        if(active()&&!editing)ask.replaceWith(node("p",t[2]));
+                    }catch(e){
+                        ask.disabled=false;
+                        if(active()&&!editing)ask.textContent=["dependent","unavailable","changed"].includes(e.message)?t[9]:labels.retry;
+                    }
+                },false);
+                Object.assign(ask.style,{width:"100%",marginTop:"12px",color:"#9a3727",background:"#fff1eb"});
+                body.append(entry.removalRequested?node("p",t[2]):ask);
             }
         }
         const editLabel=editWords[document.documentElement.lang] || editWords.uz;
@@ -1982,6 +2089,7 @@
         }
         renderHome();
         renderAdminPanel();
+        renderTrash();
         renderSelfProfile();
         renderRelatives();
         renderClaims();
