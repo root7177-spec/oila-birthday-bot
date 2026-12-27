@@ -316,7 +316,9 @@
                     }
                 }, targetRole === "admin");
                 button.disabled = busy || (targetRole === "admin" && !entry.eligible);
-                card.append(name,node("div","ID "+entry.id),role);
+                card.append(name);
+                if (entry.name) card.append(node("div","ID "+entry.id));
+                card.append(role);
                 if(owner && (entry.active!==false || entry.role==="admin"))card.append(button);
                 if((entry.joined===true || (owner && entry.departed===true && entry.active===true)) && typeof entry.active==="boolean" && (owner || entry.active)){
                     const active=!entry.active;
