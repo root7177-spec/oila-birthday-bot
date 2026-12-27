@@ -288,7 +288,47 @@
 
     const selfForms = new WeakMap();
 
-    async function profileRequest(path, payload = {}) {
+    const kinPages=new Map();
+    let kinWrites=0;
+    function forgetKinPages(){
+        for(const item of kinPages.values())clearTimeout(item.timer);
+        kinPages.clear();
+    }
+    function firstKinPage(scope){
+        const group=verifiedGroup, launch=window.Telegram?.WebApp?.initData;
+        if(state!==2 || !group || !launch)return Promise.reject(Error("group_required"));
+        const old=kinPages.get(scope);
+        if(old && old.group===group && old.launch===launch &&
+            (old.at===undefined || performance.now()-old.at<15000))return old.promise;
+        const item={group,launch};
+        const drop=()=>{if(kinPages.get(scope)===item)kinPages.delete(scope);};
+        if(!kinWrites && !document.hidden)kinPages.set(scope,item);
+        item.promise=profileRequest("/api/relatives/list",{scope,cursor:null}).then(data=>{
+            if(group!==verifiedGroup || state!==2 || window.Telegram?.WebApp?.initData!==launch)
+                throw Error("group_required");
+            if(!Array.isArray(data.relatives) || data.relatives.length>12 ||
+                !data.relatives.every(r=>relativeEntryValid(r,scope)) ||
+                typeof data.can_add!=="boolean" || typeof data.self_required!=="boolean" ||
+                (data.nextCursor!==null && (typeof data.nextCursor!=="string" ||
+                 !UUID_RELATIVE.test(data.nextCursor))))throw Error("invalid_result");
+            item.at=performance.now();
+            if(kinPages.get(scope)===item)item.timer=setTimeout(drop,15000);
+            return {data,received:item.at};
+        }).catch(error=>{drop();throw error;});
+        return item.promise;
+    }
+    function warmKinPage(scope){
+        if(document.hidden || navigator.connection?.saveData || state!==2 || !verifiedGroup || kinWrites)return;
+        firstKinPage(scope).catch(()=>{});
+    }
+    async function profileRequest(path,payload={}){
+        const writing=["/api/profile/save","/api/profile/photo/save","/api/relatives/add",
+            "/api/relatives/edit","/api/relatives/photo/save","/api/claims/submit","/api/claims/decide"].includes(path);
+        if(writing){kinWrites++;forgetKinPages();}
+        try{return await sendProfileRequest(path,payload);}
+        finally{if(writing){kinWrites--;forgetKinPages();}}
+    }
+    async function sendProfileRequest(path, payload = {}) {
         const initData = window.Telegram?.WebApp?.initData;
         if (state !== 2 || !verifiedGroup || !initData) throw new Error("group_required");
         const controller = new AbortController();
@@ -300,6 +340,7 @@
                 referrerPolicy: "no-referrer", signal: controller.signal,
                 body: JSON.stringify({ initData, ...payload })
             });
+            if(response.status===401 || response.status===403)forgetKinPages();
             const result = await response.json();
             if (!response.ok || result.ok !== true) {
                 throw new Error(typeof result.error === "string" ? result.error : "unavailable");
@@ -1622,9 +1663,8 @@
             failed = false;
             draw();
             try {
-                const data = await profileRequest("/api/relatives/list", {
-                    scope, cursor: append ? cursor : null
-                });
+                const first=append ? null : await firstKinPage(scope);
+                const data=first ? first.data : await profileRequest("/api/relatives/list",{scope,cursor});
                 if (!Array.isArray(data.relatives) || data.relatives.length > 12 ||
                     !data.relatives.every(r => relativeEntryValid(r, scope)) ||
                     typeof data.self_required !== "boolean" || typeof data.can_add !== "boolean" ||
@@ -1634,7 +1674,7 @@
                 if (!append) entries = [];
                 const seen = new Set(entries.map(r => r.person_id));
                 for (const r of data.relatives) if (!seen.has(r.person_id)) {
-                    cardReceived.set(r,performance.now()); seen.add(r.person_id); entries.push(r);
+                    cardReceived.set(r,first?.received ?? performance.now()); seen.add(r.person_id); entries.push(r);
                 }
                 if(!append) setTimeout(()=>warmKinImages(data.relatives,panel,scope),0);
                 cursor = data.nextCursor;
@@ -1865,6 +1905,7 @@
     }
 
     async function verify() {
+        forgetKinPages();
         verifiedGroup = null;
         groupError = null;
         const initData = window.Telegram?.WebApp?.initData;
@@ -1903,6 +1944,7 @@
                 if (typeof data.group?.name === "string" && data.group.name &&
                     ["owner", "admin", "member"].includes(data.group.role)) {
                     verifiedGroup = { name: data.group.name, role: data.group.role };
+                    warmKinPage("family");
                 } else if (data.group_error) {
                     groupError = data.group_error;
                 }
@@ -1925,6 +1967,13 @@
         }
         new MutationObserver(render).observe(document.documentElement, {
             attributes: true, attributeFilter: ["lang"]
+        });
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();});
+        window.addEventListener("pagehide",forgetKinPages);
+        document.getElementById("menu-toggle")?.addEventListener("click",event=>{
+            if(event.currentTarget.getAttribute("aria-expanded")!=="true")return;
+            if(!main?.querySelector('[data-page="add-family"]'))warmKinPage("family");
+            if(!main?.querySelector('[data-page="add-relative"]'))warmKinPage("extended");
         });
         verify();
     }
