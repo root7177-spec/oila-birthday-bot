@@ -1092,6 +1092,88 @@
         return box;
     }
 
+    const cardWords = {
+        uz:["Yopiş","Qönğiroq qiliş","Surat yuklanmadi."],
+        ru:["Закрыть","Позвонить","Фото не загрузилось."],
+        en:["Close","Call","Photo unavailable."],
+        tr:["Kapat","Ara","Fotoğraf yüklenemedi."],
+        az:["Bağla","Zəng et","Şəkil yüklənmədi."],
+        tg:["Пӯшидан","Занг задан","Акс бор нашуд."],
+        kk:["Жабу","Қоңырау шалу","Фото жүктелмеді."]
+    };
+    function openRelativeCard(panel,entry,scope) {
+        if (!panel.isConnected || !verifiedGroup || state !== 2 || panel.querySelector("dialog[open]")) return;
+        const group=verifiedGroup;
+        const words=cardWords[document.documentElement.lang] || cardWords.uz;
+        const labels=relativeLabels();
+        const dialog=node("dialog");
+        dialog.setAttribute("data-no-translate","");
+        dialog.setAttribute("aria-labelledby","oila-card-title");
+        Object.assign(dialog.style,{width:"min(390px, 92vw)",maxHeight:"88vh",overflowY:"auto",
+            boxSizing:"border-box",padding:"18px",border:"0",borderRadius:"24px",margin:"auto",
+            textAlign:"center",color:"#193650",background:"#fff",boxShadow:"0 12px 56px #102f5255"});
+        const body=node("div");
+        const close=makeButton(words[0],()=>dialog.close(),false);
+        Object.assign(close.style,{width:"100%",fontSize:"18px",margin:"16px 0 0",minHeight:"50px"});
+        dialog.append(body,close);
+        panel.append(dialog);
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+        const active=()=>dialog.open && dialog.isConnected && state===2 && verifiedGroup===group;
+        function display(r,data) {
+            const avatar=node("div",(r.first_name[0]+r.surname[0]).toUpperCase());
+            avatar.setAttribute("aria-hidden","true");
+            Object.assign(avatar.style,{width:"min(156px,43vw)",aspectRatio:"1",margin:"4px auto 16px",
+                borderRadius:"50%",overflow:"hidden",background:"#def2ed",color:"#116355",
+                fontSize:"42px",fontWeight:"700",display:"grid",placeItems:"center"});
+            const title=node("h2",[r.surname,r.first_name,r.patronymic].filter(Boolean).join(" "));
+            title.id="oila-card-title";
+            Object.assign(title.style,{fontSize:"24px",lineHeight:"1.22",overflowWrap:"anywhere",margin:"0"});
+            const kin=node("p",relationLabel(r.relationship_type));
+            Object.assign(kin.style,{color:"#136655",fontSize:"21px",fontWeight:"600",margin:"8px 0"});
+            const date=node("p",relTranslate("Tuğilgan sana")+" · "+r.birth_date.split("-").reverse().join("."));
+            Object.assign(date.style,{fontSize:"18px",margin:"12px 0"});
+            body.replaceChildren(avatar,title,kin,date);
+            if(r.status==="deceased") body.append(node("p","🕯 "+(r.death_date ?
+                relTranslate("Vafot etgan sana")+" · "+r.death_date.split("-").reverse().join(".") : relTranslate("Vafot etgan"))));
+            if(!data){body.append(node("p",labels.loading));return;}
+            if(data.photo_error || data.photo!=null) {
+                const bytes=jpegBytes(data.photo,Math.ceil(MAX_PHOTO_BYTES/3)*4);
+                if(bytes && bytes<=MAX_PHOTO_BYTES) {
+                    const img=node("img");
+                    img.alt="";
+                    Object.assign(img.style,{width:"100%",height:"100%",objectFit:"cover"});
+                    img.onload=()=>avatar.replaceChildren(img);
+                    img.onerror=()=>avatar.after(node("p",words[2]));
+                    img.src=data.photo;
+                } else avatar.after(node("p",words[2]));
+            }
+            if(r.linked===true && r.status==="alive" && typeof r.phone==="string" && TEST_PHONE.test(r.phone)){
+                const call=phoneLink(r.phone);
+                call.textContent=words[1]+" · "+call.textContent;
+                Object.assign(call.style,{display:"flex",justifyContent:"center",background:"#126747",
+                    color:"white",borderRadius:"15px",fontSize:"18px",lineHeight:"1.45",
+                    padding:"12px",textDecoration:"none",minHeight:"52px",marginTop:"16px"});
+                body.append(call);
+            }
+        }
+        async function load(){
+            display(entry,null);
+            try{
+                const data=await profileRequest("/api/relatives/card",{person_id:entry.person_id});
+                if(!active())return;
+                if(data.person?.person_id!==entry.person_id || !relativeEntryValid(data.person,scope)) throw Error();
+                display(data.person,data);
+            } catch {
+                if(!active())return;
+                const error=node("h2",labels.unavailable);
+                error.id="oila-card-title";
+                body.replaceChildren(error,makeButton(labels.retry,load));
+            }
+        }
+        dialog.showModal();
+        load();
+    }
+
     function initRelativeList(panel, add, scope) {
         const labels = relativeLabels();
         const directory = scope === "family" ? mountContacts(panel,labels) : null;
@@ -1137,7 +1219,20 @@
                 relationship.style.margin = "6px 0";
                 const date = node("p", relTranslate("Tuğilgan sana") + ": " + dateLabel(r.birth_date));
                 Object.assign(date.style, { margin: "6px 0 0", fontSize: "14px" });
-                card.append(name, relationship, date);
+                const open = makeButton("",()=>openRelativeCard(panel,r,scope),false);
+                open.className="oila-card-open";
+                open.setAttribute("aria-haspopup","dialog");
+                Object.assign(open.style,{display:"grid",gridTemplateColumns:"1fr auto",alignItems:"center",
+                    width:"100%",textAlign:"left",border:"none",padding:"4px",margin:"0",gap:"10px",
+                    background:"transparent",fontSize:"18px",color:"#193650",lineHeight:"1.35"});
+                const info=node("span");
+                info.style.minWidth="0";
+                const arrow=node("span","›");
+                arrow.setAttribute("aria-hidden","true");
+                Object.assign(arrow.style,{fontSize:"34px",color:"#246c98"});
+                info.append(name,relationship,date);
+                open.append(info,arrow);
+                card.append(open);
                 if (r.linked === true && r.status === "alive" && typeof r.phone === "string" &&
                     TEST_PHONE.test(r.phone)) card.append(phoneLink(r.phone));
                 if (r.status === "deceased") {
@@ -1145,8 +1240,11 @@
                         relTranslate("Vafot etgan sana") + ": " + dateLabel(r.death_date) :
                         relTranslate("Vafot etgan")));
                     Object.assign(death.style, { margin: "6px 0 0", fontSize: "14px" });
-                    card.append(death);
+                    info.append(death);
                 }
+                card.addEventListener("click",event=>{
+                    if (!event.target.closest("a,button")) open.click();
+                });
                 list.append(card);
             }
             setText(busy ? labels.loading : failed ? labels.unavailable : selfRequired ? labels.self_required :
@@ -1200,6 +1298,7 @@
                 add.disabled = true;
                 search.disabled = true;
                 more.hidden = retry.hidden = openSelf.hidden = true;
+                panel.querySelector("dialog[open]")?.close();
                 if (directory) {directory.hidden = true; directory.open = false;}
                 // Clear results if the app no longer has a verified group.
                 if (entries.length || list.childNodes.length) list.replaceChildren();
