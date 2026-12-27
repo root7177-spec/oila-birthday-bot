@@ -835,6 +835,213 @@
         return type === row.relationship_type && scopeMatches(type, scope);
     }
 
+    function setupKinEditor(form,photo) {
+        const tg=window.Telegram?.WebApp, tr=relTranslate;
+        const container=node("div");
+        container.setAttribute("data-no-translate","");
+        container.innerHTML=`<div class="photo-preview">
+    <img id="photo-preview" alt="Surat" hidden>
+    <span id="photo-placeholder">👤</span>
+</div>
+
+<div class="photo-buttons">
+    <button type="button" class="photo-button"
+        id="photo-file-button">
+        📁 Surat yuklaş
+    </button>
+
+    <button type="button" class="photo-button" id="photo-camera-button" hidden>
+        📷 Suratga oliş
+    </button>
+</div>
+
+<input type="file" id="photo-file"
+       accept="image/*" hidden>
+
+<input type="file" id="photo-camera"
+       accept="image/*" capture="user" hidden>
+
+<input type="hidden" id="photo-cropped" name="photo">
+
+<dialog id="photo-editor" class="photo-editor" aria-labelledby="photo-editor-title">
+    <h2 id="photo-editor-title">Suratni tahrirlaş</h2>
+    <p class="crop-hint">Suratni ramka içida siljiting va ölçamini sozlang.</p>
+    <canvas id="crop-canvas" width="512" height="512" tabindex="0"
+            aria-label="Suratni siljitiş uçun yönaliş tugmalaridan foydalaning"></canvas>
+    <label for="crop-zoom">Masştab</label>
+    <input id="crop-zoom" type="range" min="1" max="4" step="0.01" value="1">
+    <div class="crop-actions">
+        <button type="button" class="photo-button" id="crop-left">↶ Çapga</button>
+        <button type="button" class="photo-button" id="crop-right">↷ Öngga</button>
+        <button type="button" class="photo-button" id="crop-reset">Tiklaş</button>
+    </div>
+    <div class="crop-actions">
+        <button type="button" class="photo-button" id="crop-cancel">Bekor qiliş</button>
+        <button type="button" class="primary-button" id="crop-save">Saqlaş</button>
+    </div>
+</dialog>`;
+        form.append(container);
+        for(const el of container.querySelectorAll("button,h2,p,label")){
+            const parts=el.textContent.trim().match(/^([^A-Za-z]*)(.*)$/u);
+            el.textContent=parts[1]+tr(parts[2]);
+        }
+        container.prepend(node("strong",photoLabels()[13]));
+        const find = id => form.querySelector("#" + id);
+        const dialog = find("photo-editor");
+        const canvas = find("crop-canvas");
+        const ctx = canvas.getContext("2d");
+        const zoom = find("crop-zoom");
+        const preview = find("photo-preview");
+        const cropped = find("photo-cropped");
+        const cameraButton = find("photo-camera-button");
+
+        // Kamera tugmasi faqat mobil qurilmalarda ko‘rinadi.
+        const platform = String(tg?.platform || "").toLowerCase();
+        const mobile = ["android", "ios"].includes(platform) ||
+            /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        cameraButton.hidden = !mobile;
+
+        let image = null;
+        let angle = 0, x = 0, y = 0;
+        let drag = null;
+        let loadId = 0;
+        const size = 512;
+
+        function dimensions() {
+            const sideways = Math.abs(angle / 90) % 2 === 1;
+            const w = sideways ? image.naturalHeight : image.naturalWidth;
+            const h = sideways ? image.naturalWidth : image.naturalHeight;
+            // Avval to‘liq surat ko‘rinadi; kattalashtirib kesish mumkin.
+            const base = Math.min(size / w, size / h);
+            const scale = base * Number(zoom.value);
+            return { scale, w: w * scale, h: h * scale };
+        }
+
+        function draw() {
+            if (!image) return;
+            const d = dimensions();
+            const maxX = Math.max(0, (d.w - size) / 2);
+            const maxY = Math.max(0, (d.h - size) / 2);
+            x = Math.max(-maxX, Math.min(maxX, x));
+            y = Math.max(-maxY, Math.min(maxY, y));
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, size, size);
+            ctx.save();
+            ctx.translate(size / 2 + x, size / 2 + y);
+            ctx.rotate(angle * Math.PI / 180);
+            ctx.scale(d.scale, d.scale);
+            ctx.drawImage(image, -image.naturalWidth / 2, -image.naturalHeight / 2);
+            ctx.restore();
+        }
+
+        function reset() {
+            angle = x = y = 0;
+            zoom.max = String(Math.max(4, Math.max(image.naturalWidth, image.naturalHeight) / Math.min(image.naturalWidth, image.naturalHeight) * 2));
+            zoom.value = "1";
+            draw();
+        }
+
+        async function choose(event) {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            input.value = ""; // Bir xil faylni qayta tanlash mumkin.
+            const current = ++loadId;
+            let url;
+            try {
+                url = URL.createObjectURL(file);
+                const loaded = new Image();
+                await new Promise((resolve, reject) => {
+                    loaded.onload = resolve;
+                    loaded.onerror = reject;
+                    loaded.src = url;
+                });
+                if (current !== loadId || !form.isConnected) return;
+                if (!loaded.naturalWidth || !loaded.naturalHeight) throw new Error();
+                image = loaded;
+                reset();
+                if (!dialog.open) dialog.showModal();
+            } catch {
+                if (current === loadId && form.isConnected) {
+                    alert(tr("Suratni oçib bölmadi. JPG, PNG yoki WebP formatini tanlang."));
+                }
+            } finally {
+                if (url) URL.revokeObjectURL(url);
+            }
+        }
+
+        find("photo-file").addEventListener("change", choose);
+        find("photo-camera").addEventListener("change", choose);
+        zoom.addEventListener("input", draw);
+        find("crop-left").addEventListener("click", () => {
+            angle -= 90; x = y = 0; draw();
+        });
+        find("crop-right").addEventListener("click", () => {
+            angle += 90; x = y = 0; draw();
+        });
+        find("crop-reset").addEventListener("click", reset);
+        find("crop-cancel").addEventListener("click", () => dialog.close());
+        find("crop-save").addEventListener("click", () => {
+            if (!image) return;
+            draw();
+            const data = canvas.toDataURL("image/jpeg", 0.9);
+            cropped.value = data;
+            preview.src = data;
+            preview.hidden = false;
+            find("photo-placeholder").hidden = true;
+            dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+            if (dialog.open) return;
+            image = null;
+            drag = null;
+        });
+
+        canvas.addEventListener("pointerdown", event => {
+            if (drag || event.button !== 0) return;
+            drag = { id: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+            canvas.setPointerCapture(event.pointerId);
+        });
+        canvas.addEventListener("pointermove", event => {
+            if (!drag || drag.id !== event.pointerId) return;
+            const factor = size / canvas.getBoundingClientRect().width;
+            x += (event.clientX - drag.clientX) * factor;
+            y += (event.clientY - drag.clientY) * factor;
+            drag.clientX = event.clientX;
+            drag.clientY = event.clientY;
+            draw();
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+            canvas.addEventListener(type, event => {
+                if (drag?.id === event.pointerId) drag = null;
+            });
+        }
+        canvas.addEventListener("keydown", event => {
+            const delta = { ArrowLeft: [-16, 0], ArrowRight: [16, 0],
+                ArrowUp: [0, -16], ArrowDown: [0, 16] }[event.key];
+            if (!delta) return;
+            event.preventDefault();
+            x += delta[0]; y += delta[1]; draw();
+        });
+
+
+        for(const id of ["photo-file","photo-camera"]){
+            find(id+"-button").addEventListener("click",()=>find(id).click());
+        }
+        if(photo && jpegBytes(photo,Math.ceil(MAX_PHOTO_BYTES/3)*4)){
+            preview.src=photo;preview.hidden=false;find("photo-placeholder").hidden=true;
+        }
+        return cropped;
+    }
+
+    const photoLabels=()=>profileText[document.documentElement.lang] || profileText.uz;
+    async function sendKinPhoto(id,photo){
+        const saved=await profileRequest("/api/relatives/photo/save",{person_id:id,photo});
+        if(saved.has_photo!==true)throw Error("unconfirmed");
+        return saved.cleanup_pending ? 20 : 16;
+    }
+
     function initRelativeForm(form, scope) {
         const labels = relativeLabels();
         const fields = {
@@ -854,19 +1061,12 @@
         if (!save || !custom || !customBox || !deathBox ||
             Object.values(fields).some(x => !x)) return null;
 
-        // The relative form sends only names, dates, gender, status and
-        // relation. Do not collect private phones or misleading photo crops.
-        const preview = form.querySelector(".photo-preview");
-        const telephone = form.querySelector('input[type="tel"]');
-        for (const element of [preview?.previousElementSibling, preview,
-            form.querySelector(".photo-buttons"), telephone?.previousElementSibling,
-            telephone, telephone?.nextElementSibling]) {
-            if (element) element.style.display = "none";
-        }
-        for (const id of ["photo-file", "photo-camera", "photo-file-button", "photo-camera-button",
-            "photo-cropped", "crop-save"]) {
-            const input = form.querySelector("#" + id);
-            if (input) input.disabled = true;
+        const crop=form.querySelector("#photo-cropped");
+        const photoLabel=form.querySelector(".photo-preview")?.previousElementSibling;
+        if(photoLabel){photoLabel.textContent=photoLabels()[13];photoLabel.setAttribute("data-no-translate","");}
+        const telephone=form.querySelector('input[type="tel"]');
+        for(const el of [telephone?.previousElementSibling,telephone,telephone?.nextElementSibling]){
+            if(el)el.style.display="none";
         }
         if (telephone) { telephone.value = ""; telephone.disabled = true; }
 
@@ -892,7 +1092,7 @@
         const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
         fields.birth_date.max = fields.death_date.max = today;
 
-        const hint = node("p", labels.hint);
+        const hint = node("p", photoLabels()[0]);
         hint.setAttribute("data-no-translate", "");
         Object.assign(hint.style, { padding: "10px 12px", borderRadius: "9px",
             color: "#805622", backgroundColor: "#fff0dd", fontSize: "14px" });
@@ -921,6 +1121,7 @@
             const deceased = fields.status.value === "deceased";
             deathBox.hidden = !deceased;
             fields.death_date.disabled = disabled || !deceased;
+            for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=disabled;
             save.disabled = disabled;
         }
         function sync() {
@@ -993,13 +1194,28 @@
             sync();
             message(labels.saving);
             try {
+                let photo=null;
+                if(crop?.value){
+                    message(photoLabels()[14]);
+                    try{photo=await compressPhoto(crop.value);}
+                    catch{
+                        if(!previouslyUnconfirmed){pendingRelativeWrites.delete(key);pendingKey=null;}
+                        message(photoLabels()[19],"error");return;
+                    }
+                }
                 const data = await profileRequest("/api/relatives/add", { requestId, relative });
                 if (data.person_id !== requestId) throw new Error("invalid_response");
                 pendingRelativeWrites.delete(key);
                 pendingKey = null;
                 finished = true;
+                let outcome=null;
+                if(photo){
+                    message(photoLabels()[15]);
+                    try{outcome=await sendKinPhoto(requestId,photo);}
+                    catch{outcome=17;}
+                }
                 if (form.isConnected) {
-                    message(labels.saved, "success");
+                    message(outcome ? photoLabels()[outcome] : labels.saved, outcome===17?"error":"success");
                     back.hidden = false;
                 }
             } catch (error) {
@@ -1136,7 +1352,7 @@
                 body.append(call);
             }
             if(data.person && r.can_edit===true && r.linked===false){
-                const edit=makeButton(editLabel[0],()=>editForm(r));
+                const edit=makeButton(editLabel[0],()=>editForm(r,data.photo));
                 Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
                 body.append(edit);
             }
@@ -1144,11 +1360,12 @@
         const editLabel=editWords[document.documentElement.lang] || editWords.uz;
         let saving=false;
         dialog.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
-        function editForm(r){
+        function editForm(r,oldPhoto){
             const form=node("form"), fields={}, before={};
             form.style.textAlign="left";
             const title=node("h2",editLabel[0]+" · "+relationLabel(r.relationship_type));
             title.id="oila-card-title";
+            const crop=setupKinEditor(form,oldPhoto);
             const keys={surname:"Familiya",first_name:"Ism",patronymic:"Otasining ismi",birth_date:"Tuğilgan sana"};
             if(r.status==="deceased") keys.death_date="Vafot etgan sana";
             for(const [key,text] of Object.entries(keys)){
@@ -1190,18 +1407,33 @@
                 }
                 saving=true;
                 save.disabled=close.disabled=true;
+                for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=true;
                 for(const f of Object.values(fields)) f.disabled=true;
                 msg.textContent=labels.loading;
                 try{
+                    let photo=null;
+                    if(crop.value){
+                        msg.textContent=photoLabels()[14];
+                        try{photo=await compressPhoto(crop.value);}
+                        catch{msg.textContent=photoLabels()[19];return;}
+                    }
                     const data=await profileRequest("/api/relatives/edit",{person_id:r.person_id,before,changes});
                     if(data.person?.person_id!==r.person_id || data.person.linked!==false ||
                        !relativeEntryValid(data.person,scope))throw Error();
                     if(!active())return;
                     Object.assign(entry,data.person);
                     redraw();
+                    let outcome=null;
+                    data.photo=oldPhoto;
+                    if(photo){
+                        msg.textContent=photoLabels()[15];
+                        try{outcome=await sendKinPhoto(r.person_id,photo);data.photo=photo;}
+                        catch{outcome=17;}
+                    }
+                    if(!active())return;
                     close.textContent=words[0];
                     display(data.person,data);
-                    const done=node("p","✅ "+editLabel[1]);
+                    const done=node("p",outcome?photoLabels()[outcome]:"✅ "+editLabel[1]);
                     done.setAttribute("role","status");
                     body.append(done);
                     dialog.scrollTop=0;
@@ -1214,6 +1446,7 @@
                 }finally{
                     saving=false;
                     save.disabled=close.disabled=false;
+                    for(const btn of form.querySelectorAll(".photo-buttons button"))btn.disabled=false;
                     for(const f of Object.values(fields)) f.disabled=false;
                 }
             });
