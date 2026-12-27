@@ -609,39 +609,40 @@
         }
         function draw(){
             note("");
-            const time=node("input");time.type="time";time.value=data.time;time.setAttribute("aria-label","Tabrik vaqti");
-            Object.assign(time.style,{width:"100%",minWidth:"0",boxSizing:"border-box",fontSize:"18px",minHeight:"48px"});
-            let enabled=data.enabled===true;
-            const groupName=verifiedGroup.name;
-            const toggle=button("",()=>{enabled=!enabled;updateSettings();});
-            toggle.setAttribute("role","switch");
-            toggle.setAttribute("aria-label","Avtomatik yuboriş");
-            Object.assign(toggle.style,{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",textAlign:"left",padding:"12px"});
-            const label=node("span"),track=node("span"),knob=node("span");
-            Object.assign(track.style,{display:"block",flex:"0 0 50px",height:"28px",borderRadius:"18px",padding:"3px",boxSizing:"border-box"});
-            Object.assign(knob.style,{display:"block",borderRadius:"50%",width:"22px",height:"22px",background:"white"});
-            track.append(knob);toggle.append(label,track);
-            const saveTime=button("Saqlaş",()=>run("settings",{time:time.value,enabled}),true);
-            const hint=node("div");
-            const timeLabel=node("label","Yuboriş vaqti · Toşkent");
-            time.id="oila-greeting-time";timeLabel.htmlFor=time.id;
-            function updateSettings(){
-                const dirty=enabled!==data.enabled||time.value!==data.time;
-                toggle.setAttribute("aria-checked",String(enabled));
-                label.textContent=enabled?"Avtomatik yuboriş yoqilgan":"Avtomatik yuboriş öçirilgan";
-                track.style.background=enabled?"#08704b":"#627687";
-                knob.style.transform=enabled?"translateX(22px)":"none";
-                toggle.style.background=enabled?"#e1f5eb":"#e7eff6";
-                toggle.style.color=enabled?"#0d5c42":"#253f54";
-                saveTime.disabled=!dirty||!time.value||!time.validity.valid;
-                saveTime.textContent=dirty?"Saqlaş":"Saqlandi";
-                hint.hidden=!dirty;
-                hint.textContent="Özgarişlar «Saqlaş» tugmasini bosgandan keyin kuçga kiradi.";
+            const choices=node("div"),hint=node("div"),groupName=verifiedGroup.name;
+            choices.setAttribute("role","group");
+            choices.setAttribute("aria-label","Avtomatik tabriklar · Toşkent vaqti");
+            Object.assign(choices.style,{display:"grid",gap:"8px"});
+            const initial=data.enabled?data.time:"off";
+            let selected=initial;
+            const saveTime=button("Saqlaş",()=>run("settings",{
+                enabled:selected!=="off",
+                time:selected==="off"?(data.time==="20:00"?"20:00":"08:00"):selected
+            }),true);
+            const options=[["08:00","🌅 Ertalab · 08:00"],["20:00","🌙 Keçqurun · 20:00"],["off","Öçirilgan"]];
+            const buttons=options.map(([value,text])=>{
+                const b=button("",()=>{selected=value;paint();});
+                b.setAttribute("aria-label",text);
+                choices.append(b);
+                return b;
+            });
+            function paint(){
+                const valid=options.some(([v])=>v===selected);
+                buttons.forEach((b,i)=>{
+                    const [value,text]=options[i],on=selected===value;
+                    b.setAttribute("aria-pressed",String(on));
+                    b.textContent=(on?"✓  ":"")+text;
+                    Object.assign(b.style,{textAlign:"left",padding:"12px 16px",fontWeight:on?"700":"500",
+                        background:on?(value==="off"?"#42586c":"#116948"):"#eaf3fc",color:on?"white":"#204b70"});
+                });
+                saveTime.disabled=!valid||selected===initial;
+                saveTime.hidden=saveTime.disabled;
+                hint.hidden=valid&&selected===initial;
+                hint.textContent=valid?"Tanlovni saqlaş uçun «Saqlaş» tugmasini bosing.":"Avvalgi vaqt: "+data.time+". Yangi vaqt tanlang.";
                 note("");
             }
-            time.oninput=time.onchange=updateSettings;
-            updateSettings();
-            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),toggle,timeLabel,time,hint,saveTime,
+            paint();
+            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),node("div","Avtomatik tabriklar · Toşkent vaqti"),choices,hint,saveTime,
                 button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list")));
             if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
