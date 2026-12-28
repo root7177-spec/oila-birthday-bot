@@ -1555,6 +1555,7 @@
         if(stop)stop();
     }
     function forgetTree(){
+        stopTreeExport();
         stopTreePortraits();
         if(treeCache?.photos)treeCache.photos.clear();
         treeCache=null;
@@ -1677,6 +1678,212 @@
             controller?.abort();
             for(const {avatar} of targets.values())setTreePortrait(avatar,null);
         };
+    }
+    const treeExportWords={
+        uz:["Daraxtni saqlaş","PNG tayyorlanmoqda…","PNG faylni saqlaş","Ulaşiş","Saqlanmadi. Qayta urinib köring.","Daraxt juda katta. Kichikroq şoxani tanlang.","Surati yuklanmagan anketalarda inisiallar körsatildi.","Surat faqat qurilmangizda tayyorlanadi. Oilaviy ma’lumotlarni faqat işonchli insonlarga yuboring.","Suratni saqlaş uchun tugmani bosing yoki suratni bosib turing."],
+        ru:["Сохранить дерево","Подготовка PNG…","Скачать PNG","Поделиться","Не удалось подготовить PNG. Попробуйте снова.","Дерево слишком большое. Выберите меньшую ветвь.","Для недоступных фотографий использованы инициалы.","Картинка создаётся на устройстве. Делитесь семейными данными только с доверенными людьми.","Нажмите кнопку скачивания или удерживайте изображение."],
+        tr:["Ağacı kaydet","PNG hazırlanıyor…","PNG indir","Paylaş","PNG hazırlanamadı. Tekrar deneyin.","Ağaç çok büyük. Daha küçük bir dal seçin.","Yüklenemeyen fotoğraflar yerine baş harfler gösterildi.","Görsel cihazınızda hazırlanır. Aile bilgilerini yalnızca güvendiğiniz kişilerle paylaşın.","İndirme düğmesine basın veya görsele uzun basın."],
+        en:["Save tree","Preparing PNG…","Download PNG","Share","Could not prepare PNG. Try again.","The tree is too large. Choose a smaller branch.","Initials replaced unavailable photos.","The image is created on your device. Share family information only with people you trust.","Tap download or press and hold the image."],
+        kk:["Шежірені сақтау","PNG дайындалуда…","PNG жүктеу","Бөлісу","PNG дайындалмады. Қайталап көріңіз.","Шежіре тым үлкен. Кіші тармақты таңдаңыз.","Қолжетімсіз суреттердің орнына бас әріптер көрсетілді.","Сурет құрылғыңызда жасалады. Отбасы деректерін тек сенімді адамдармен бөлісіңіз.","Жүктеу түймесін басыңыз немесе суретті басып тұрыңыз."],
+        az:["Ağacı saxla","PNG hazırlanır…","PNG yüklə","Paylaş","PNG hazırlanmadı. Yenidən cəhd edin.","Ağac çox böyükdür. Kiçik bir qol seçin.","Əlçatan olmayan şəkillər əvəzinə baş hərflər göstərildi.","Şəkil cihazınızda hazırlanır. Ailə məlumatlarını yalnız etibar etdiyiniz şəxslərlə paylaşın.","Yükləmə düyməsini basın və ya şəkli basıb saxlayın."],
+        tg:["Шаҷараро нигоҳ доштан","PNG омода мешавад…","PNG боргирӣ","Мубодила","PNG омода нашуд. Аз нав кӯшиш кунед.","Шаҷара хеле калон аст. Шохаи хурдтарро интихоб кунед.","Ба ҷои аксҳои дастнорас ҳарфҳои аввал нишон дода шуданд.","Тасвир дар дастгоҳи шумо сохта мешавад. Маълумоти оилавиро танҳо бо шахсони боэътимод мубодила кунед.","Тугмаи боргириро пахш кунед ё тасвирро нигоҳ доред."]
+    };
+    function treeExportText(){return treeExportWords[document.documentElement.lang]||treeExportWords.uz;}
+    let treeExportStop=null;
+    function stopTreeExport(){
+        const stop=treeExportStop;treeExportStop=null;
+        if(stop)stop();
+    }
+    // Keep readable output and bounded memory even for very large graphs.
+    function treeExportSize(layout){
+        const width=Math.max(340,layout.width+24),height=layout.height+104;
+        const scale=Math.min(2,4096/width,4096/height,Math.sqrt(8000000/(width*height)));
+        if(!Number.isFinite(scale)||scale<.85)throw Error("export_too_large");
+        return {width,height,scale,offsetX:(width-layout.width)/2,offsetY:80};
+    }
+    function treeRound(ctx,x,y,w,h,r){
+        r=Math.min(r,w/2,h/2);
+        ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+        ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+        ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+        ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+    }
+    function treeFitText(ctx,text,width){
+        if(ctx.measureText(text).width<=width)return text;
+        const chars=Array.from(text);
+        while(chars.length&&ctx.measureText(chars.join("")+"…").width>width)chars.pop();
+        return chars.join("")+"…";
+    }
+    function treeNameLines(ctx,name,width,maxLines=3){
+        let remaining=name.trim(),lines=[];
+        while(remaining&&lines.length<maxLines){
+            if(ctx.measureText(remaining).width<=width){lines.push(remaining);break;}
+            if(lines.length===maxLines-1){lines.push(treeFitText(ctx,remaining,width));break;}
+            const chars=Array.from(remaining);let count=0;
+            while(count<chars.length&&ctx.measureText(chars.slice(0,count+1).join("")).width<=width)count++;
+            count=Math.max(1,count);
+            const fit=chars.slice(0,count).join(""),space=fit.lastIndexOf(" ");
+            if(space>0){lines.push(fit.slice(0,space));remaining=remaining.slice(space+1).trimStart();}
+            else{lines.push(fit);remaining=chars.slice(count).join("").trimStart();}
+        }
+        return lines;
+    }
+    async function exportTreePhotos(item,layout,signal,live,progress){
+        const photos=new Map(),missing=[];
+        const ids=[...layout.positions.keys()].filter(id=>item.graph.byId.get(id).has_photo),total=ids.length;
+        for(const id of ids){
+            const photo=item.photos.get(id);
+            // Recheck missing photos when explicitly exporting; earlier failures are not permanent.
+            if(validTreePortrait(photo))photos.set(id,photo);else missing.push(id);
+        }
+        progress(photos.size,total);
+        for(let start=0;start<missing.length;start+=treePhotoLimit){
+            if(!live()||signal.aborted)throw Error("cancelled");
+            const ids=missing.slice(start,start+treePhotoLimit),controller=new AbortController();
+            const abort=()=>controller.abort();
+            signal.addEventListener("abort",abort,{once:true});
+            const timer=setTimeout(abort,26000);
+            try{
+                const r=await fetch(API_BASE+"/api/tree/photos",{method:"POST",headers:{"Content-Type":"application/json"},
+                    credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",signal:controller.signal,
+                    body:JSON.stringify({initData:item.launch,ids})});
+                const result=await r.json();
+                if(!live()||signal.aborted)throw Error("cancelled");
+                if(r.status===403&&result.error==="member_inactive"){accessStopped();throw Error("denied");}
+                if(!r.ok||result.ok!==true||!Array.isArray(result.photos)||result.photos.length>ids.length)throw Error("photos");
+                const seen=new Set();
+                for(const p of result.photos){
+                    if(!p||!ids.includes(p.id)||seen.has(p.id)||!validTreePortrait(p.photo))throw Error("photos");
+                    seen.add(p.id);photos.set(p.id,p.photo);
+                }
+                progress(total-missing.length+Math.min(missing.length,start+ids.length),total);
+            }finally{clearTimeout(timer);signal.removeEventListener("abort",abort);}
+        }
+        return {photos,total};
+    }
+    function decodeTreePortrait(source){
+        if(!source)return Promise.resolve(null);
+        return new Promise(resolve=>{
+            const img=new Image();
+            img.onload=()=>resolve(img.naturalWidth>0&&img.naturalHeight>0?img:null);
+            img.onerror=()=>resolve(null);img.src=source;
+        });
+    }
+    async function paintTreePng(item,layout,branch,photos,live){
+        const size=treeExportSize(layout),canvas=node("canvas");
+        canvas.width=Math.floor(size.width*size.scale);canvas.height=Math.floor(size.height*size.scale);
+        let decoded=0;
+        try{
+            const ctx=canvas.getContext("2d");
+            if(!ctx)throw Error("canvas");
+            ctx.scale(canvas.width/size.width,canvas.height/size.height);
+            ctx.fillStyle="#f3f8fa";ctx.fillRect(0,0,size.width,size.height);
+            ctx.fillStyle="#2178ae";ctx.fillRect(0,0,size.width,70);
+            ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";
+            ctx.font="bold 23px Arial, sans-serif";ctx.fillText(treeFitText(ctx,"Oila · "+item.group.name,size.width-32),size.width/2,25);
+            ctx.font="15px Arial, sans-serif";ctx.fillText(treeFitText(ctx,branch,size.width-32),size.width/2,51);
+            ctx.translate(size.offsetX,size.offsetY);
+            for(const l of layout.links){
+                const a=layout.positions.get(l.source),b=layout.positions.get(l.target);
+                if(!a||!b)continue;
+                const x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2,dx=x2-x1,dy=y2-y1;
+                const bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
+                const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
+                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(bad?[6,4]:[]);
+                ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+                if(Math.abs(dx)<a.w*1.2&&Math.abs(dy)>=a.h+50&&Math.abs(dy)<2*(a.h+78)){
+                    ctx.font="12px Arial, sans-serif";
+                    const text=treeFitText(ctx,relationLabel(l.type),130),w=ctx.measureText(text).width+10;
+                    const x=(x1+x2)/2,y=(y1+y2)/2;ctx.fillStyle="#f3f8fa";ctx.fillRect(x-w/2,y-9,w,18);
+                    ctx.fillStyle=color;ctx.fillText(text,x,y);
+                }
+            }
+            for(const [id,p] of layout.positions){
+                if(!live())throw Error("cancelled");
+                const person=item.graph.byId.get(id),self=id===item.data.self_id,x=p.x+p.w/2,y=p.y+36;
+                ctx.fillStyle=person.status==="deceased"?"#e8edf0":self?"#dff5ea":person.gender==="female"?"#f9eaf1":"#e6f1fa";
+                treeRound(ctx,p.x,p.y,p.w,p.h,12);ctx.fill();
+                ctx.strokeStyle=self?"#168253":"#abc7d5";ctx.lineWidth=self?2:1;ctx.stroke();
+                ctx.beginPath();ctx.arc(x,y,24,0,Math.PI*2);
+                ctx.fillStyle=person.status==="deceased"?"#cdd5d9":person.gender==="female"?"#f0d1e2":"#c8e1ef";ctx.fill();
+                const img=await decodeTreePortrait(photos.get(id));
+                if(!live())throw Error("cancelled");
+                if(img){
+                    ctx.save();ctx.beginPath();ctx.arc(x,y,24,0,Math.PI*2);ctx.clip();
+                    const side=Math.min(img.naturalWidth,img.naturalHeight);
+                    ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,x-24,y-24,48,48);
+                    ctx.restore();decoded++;
+                }else{
+                    ctx.font="bold 16px Arial, sans-serif";ctx.fillStyle="#34566b";
+                    ctx.fillText(person.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]||"").join("").toLocaleUpperCase(),x,y);
+                }
+                ctx.font="bold 14px Arial, sans-serif";ctx.fillStyle="#23465c";
+                const name=treeNameLines(ctx,person.name,p.w-16);
+                name.forEach((line,i)=>ctx.fillText(line,x,p.y+76+i*15));
+                ctx.font="13px Arial, sans-serif";ctx.fillStyle=self?"#116948":"#4e6574";
+                const t=treeText(),sub=[self?"● "+t[6]:"",person.status==="deceased"?t[16]:"",treeAge(person)].filter(Boolean).join(" · ");
+                ctx.fillText(treeFitText(ctx,sub,p.w-12),x,p.y+p.h-15);
+            }
+            if(!live())throw Error("cancelled");
+            const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("canvas")),"image/png"));
+            if(!live())throw Error("cancelled");
+            return {blob,decoded};
+        }finally{canvas.width=canvas.height=1;}
+    }
+    function openTreeExport(panel,item,layout,branch){
+        stopTreeExport();
+        const t=treeExportText(),dlg=node("dialog"),body=node("div"),status=node("div",t[1]);
+        const controller=new AbortController();
+        let url=null,closed=false;
+        const live=()=>!closed&&!controller.signal.aborted&&!document.hidden&&state===2&&treeCache===item&&
+            verifiedGroup===item.group&&window.Telegram?.WebApp?.initData===item.launch&&panel.isConnected&&dlg.open;
+        Object.assign(dlg.style,{width:"min(94vw,480px)",maxHeight:"85vh",overflowY:"auto",boxSizing:"border-box",margin:"auto",
+            padding:"18px",border:"0",borderRadius:"18px",color:"#19364a",background:"white"});
+        Object.assign(body.style,{display:"grid",gap:"12px",minWidth:"0"});
+        status.setAttribute("role","status");
+        const close=makeButton(treeText()[14],()=>dlg.close(),false);
+        body.append(node("h2",t[0]),status,close);dlg.append(body);panel.append(dlg);
+        const cleanup=()=>{
+            if(closed)return;
+            closed=true;controller.abort();
+            if(url)URL.revokeObjectURL(url);url=null;
+            if(dlg.open)dlg.close();dlg.remove();
+        };
+        treeExportStop=cleanup;
+        dlg.onclose=()=>{if(treeExportStop===cleanup)treeExportStop=null;cleanup();};
+        dlg.showModal();
+        (async()=>{
+            try{
+                treeExportSize(layout);
+                const {photos,total}=await exportTreePhotos(item,layout,controller.signal,live,(n,count)=>{
+                    if(live())status.textContent=t[1]+(count?" "+n+" / "+count:"");
+                });
+                const {blob,decoded}=await paintTreePng(item,layout,branch,photos,live);
+                photos.clear();
+                if(!live())return;
+                url=URL.createObjectURL(blob);
+                const img=node("img");img.alt=t[0];img.src=url;
+                Object.assign(img.style,{width:"100%",height:"auto",display:"block",borderRadius:"10px",border:"1px solid #c7dce5"});
+                const hint=node("p",t[7]),download=makeButton("📥 "+t[2],()=>{
+                    if(!live()||!url)return;
+                    const a=node("a");a.href=url;a.download="Oila-family-tree.png";body.append(a);a.click();a.remove();
+                });
+                const help=node("p",t[8]);
+                status.textContent=decoded<total?t[6]:"";
+                status.hidden=decoded===total;
+                body.replaceChildren(node("h2",t[0]),status,img,hint,download);
+                if(typeof File==="function"&&typeof navigator.share==="function"&&typeof navigator.canShare==="function"){
+                    const file=new File([blob],"Oila-family-tree.png",{type:"image/png"});
+                    let can=false;try{can=navigator.canShare({files:[file]});}catch{}
+                    if(can)body.append(makeButton("↗ "+t[3],async()=>{
+                        if(!live())return;
+                        try{await navigator.share({files:[file],title:"Oila"});}
+                        catch(e){if(live()&&e.name!=="AbortError"){status.hidden=false;status.textContent=t[4];}}
+                    },false));
+                }
+                body.append(help,close);
+            }catch(e){if(live())status.textContent=e?.message==="export_too_large"?t[5]:t[4];}
+        })();
     }
     function treeText(){
         const lang=document.documentElement.lang||"uz";
@@ -1803,8 +2010,8 @@
     function readTree(){
         const group=verifiedGroup,launch=window.Telegram?.WebApp?.initData;
         if(state!==2||!group||!launch)return null;
-        if(treeCache?.group===group&&treeCache.launch===launch&&(treeCache.status==="pending"||Date.now()-treeCache.at<60000))return treeCache;
-        stopTreePortraits();
+        if(treeCache?.group===group&&treeCache.launch===launch&&(treeCache.status==="pending"||treeExportStop&&treeCache.status==="ready"||Date.now()-treeCache.at<60000))return treeCache;
+        stopTreeExport();stopTreePortraits();
         const item={group,launch,status:"pending",at:Date.now(),photos:new Map()};treeCache=item;
         fetchTree(launch).then(result=>{
             if(treeCache!==item||group!==verifiedGroup||state!==2)return;
@@ -1866,6 +2073,10 @@
         const minus=makeButton("−",()=>zoom(scale/1.2),false),plus=makeButton("+",()=>zoom(scale*1.2),false),
             fit=makeButton(t[13],()=>{if(layout){zoom(Math.min(1,viewport.clientWidth/layout.width,viewport.clientHeight/layout.height),false);viewport.scrollLeft=viewport.scrollTop=0;}},false);
         toolbar.append(minus,plus,fit);
+        const save=makeButton("📥 "+treeExportText()[0],()=>{
+            if(layout&&!viewport.hidden&&layout.positions.size)
+                openTreeExport(panel,item,layout,t[modes.indexOf(select.value)]+(select.value==="selected"&&graph.byId.has(focus.value)?" · "+graph.byId.get(focus.value).name:""));
+        },false);
         function line(l){
             const a=layout.positions.get(l.source),b=layout.positions.get(l.target);
             if(!a||!b)return;
@@ -1887,7 +2098,8 @@
             }
         }
         function draw(){
-            stopTreePortraits();
+            stopTreeExport();stopTreePortraits();
+            save.hidden=true;
             const targets=new Map();
             const mode=select.value;focus.hidden=mode!=="selected";
             const ids=treeVisible(data,graph,mode,focus.value),preferred=mode==="selected"?focus.value:data.self_id;
@@ -1896,7 +2108,7 @@
             if(!ids.size||(mode!=="whole"&&mode!=="selected"&&ids.size===1)){
                 info.textContent=!data.self_id&&mode!=="selected"?t[12]:t[11];viewport.hidden=true;toolbar.style.display="none";return;
             }
-            viewport.hidden=false;toolbar.style.display="grid";
+            viewport.hidden=false;toolbar.style.display="grid";save.hidden=false;
             layout=treeLayout(data,graph,ids,preferred);
             if(layout.bad.size)info.textContent=t[19];
             stage.style.width=layout.width+"px";stage.style.height=layout.height+"px";
@@ -1922,7 +2134,7 @@
             watchTreePortraits(item,viewport,targets);
         }
         select.onchange=focus.onchange=draw;
-        panel.replaceChildren(select,focus,toolbar,node("div",t[21]),info,viewport,
+        panel.replaceChildren(select,focus,toolbar,node("div",t[21]),info,viewport,save,
             makeButton(t[9],()=>{forgetTree();renderTree();},false));
         draw();
     }
@@ -1930,7 +2142,7 @@
         if(document.hidden)return;
         const home=document.getElementById("home-page");
         if(home){
-            stopTreePortraits();
+            stopTreeExport();stopTreePortraits();
             // Never show placeholder zeros as real statistics before a tree has been loaded.
             const current=treeCache?.status==="ready"&&treeCache.group===verifiedGroup&&Date.now()-treeCache.at<60000?treeCache:null;
             const relatives=home.querySelector("#total-relatives"),families=home.querySelector("#total-families"),generations=home.querySelector("#total-generations");
@@ -1950,12 +2162,12 @@
             return;
         }
         const active=document.querySelector('.nav-item[aria-current="page"]')?.dataset.page;
-        if(active!=="tree"){stopTreePortraits();return;}
+        if(active!=="tree"){stopTreeExport();stopTreePortraits();return;}
         const panel=document.getElementById("content")?.querySelector(":scope > .panel");
-        if(!panel){stopTreePortraits();return;}
+        if(!panel){stopTreeExport();stopTreePortraits();return;}
         const item=readTree(),status=item?.status||(state===1?"pending":"denied"),lang=document.documentElement.lang||"uz",old=treePainted.get(panel);
         if(old&&old.item===item&&old.status===status&&old.lang===lang)return;
-        stopTreePortraits();
+        stopTreeExport();stopTreePortraits();
         treePainted.set(panel,{item,status,lang});panel.setAttribute("data-no-translate","");
         const t=treeText();Object.assign(panel.style,{display:"grid",gap:"10px",minWidth:"0"});
         if(status==="ready")buildTree(panel,item,t);
