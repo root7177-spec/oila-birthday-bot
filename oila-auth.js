@@ -1532,13 +1532,13 @@
 
     // Tree data is loaded only when opening the tree, never during background polling.
     const treeWords={
-        uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Tuğilgan yil","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölina­di.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
-        ru:["Вся семья","По отцу","По матери","По супругу","Выбранный родственник","Человек в центре","Я","Загрузка…","Не удалось загрузить дерево.","Обновить","Пока нет анкет.","Нет записанных связей в этой ветви.","Сначала привяжите свою анкету в разделе «Я».","Вписать","Закрыть","Год рождения","Память","Связи","Записанные связи","Проверьте противоречивые связи.","Дерево слишком большое для тестовой версии.","Перемещайте дерево или нажимайте + / −.","Связей нет","Необходимо подтверждение группы.","Супружеские пары","Поколения"],
-        tr:["Tüm aile","Baba tarafı","Anne tarafı","Eşimin tarafı","Seçilen akraba","Merkezdeki kişi","Ben","Yükleniyor…","Ağaç yüklenemedi.","Yenile","Henüz kayıt yok.","Bu dalda kayıtlı bağ yok.","Önce Ben bölümünde profilinizi bağlayın.","Sığdır","Kapat","Doğum yılı","Anma","Bağlar","Kayıtlı bağlar","Çelişen bağları kontrol edin.","Ağaç test sürümü için çok büyük.","Ağacı kaydırın veya + / − düğmelerine basın.","Bağ yok","Grup doğrulanmalı.","Çiftler","Nesiller"],
-        en:["Whole family","Father’s side","Mother’s side","Spouse’s side","Selected relative","Person in focus","Me","Loading…","Could not load the tree.","Refresh","No profiles yet.","No recorded links in this branch.","Link your profile in Me first.","Fit","Close","Birth year","In memory","Relationships","Recorded relationships","Check conflicting relationships.","The tree is too large for this test version.","Scroll the tree or press + / −.","No links","Group verification required.","Couples","Generations"],
-        kk:["Бүкіл отбасы","Әке жағы","Ана жағы","Жұбайымның жағы","Таңдалған туыс","Орталықтағы адам","Мен","Жүктелуде…","Шежіре жүктелмеді.","Жаңарту","Әзірге сауалнама жоқ.","Бұл тармақта байланыс жоқ.","Алдымен «Мен» бөлімінде сауалнамаңызды байланыстырыңыз.","Сыйғызу","Жабу","Туған жылы","Еске алу","Байланыстар","Жазылған байланыстар","Қайшылықты байланыстарды тексеріңіз.","Шежіре сынақ нұсқасы үшін тым үлкен.","Шежірені жылжытыңыз немесе + / − басыңыз.","Байланыс жоқ","Топты растау қажет.","Жұптар","Ұрпақтар"],
-        az:["Bütün ailə","Ata tərəfi","Ana tərəfi","Həyat yoldaşımın tərəfi","Seçilmiş qohum","Mərkəzdəki şəxs","Mən","Yüklənir…","Ağac yüklənmədi.","Yenilə","Hələ anket yoxdur.","Bu qolda əlaqə yoxdur.","Əvvəl «Mən» bölməsində anketinizi bağlayın.","Sığdır","Bağla","Doğum ili","Xatirə","Əlaqələr","Qeyd edilmiş əlaqələr","Ziddiyyətli əlaqələri yoxlayın.","Ağac sınaq versiyası üçün çox böyükdür.","Ağacı sürüşdürün və ya + / − basın.","Əlaqə yoxdur","Qrup təsdiqlənməlidir.","Cütlüklər","Nəsillər"],
-        tg:["Тамоми оила","Тарафи падар","Тарафи модар","Тарафи ҳамсар","Хеши интихобшуда","Шахси марказӣ","Ман","Бор мешавад…","Шаҷара бор нашуд.","Навсозӣ","Ҳоло саволнома нест.","Дар ин шоха робита нест.","Аввал дар бахши «Ман» саволномаатонро пайваст кунед.","Ғунҷондан","Пӯшидан","Соли таваллуд","Ёдбуд","Робитаҳо","Робитаҳои сабтшуда","Робитаҳои мухолифро санҷед.","Шаҷара барои нусхаи санҷишӣ хеле калон аст.","Шаҷараро ҳаракат диҳед ё + / − пахш кунед.","Робита нест","Тасдиқи гурӯҳ лозим аст.","Ҷуфтҳо","Наслҳо"]
+        uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Yoş","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölina­di.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
+        ru:["Вся семья","По отцу","По матери","По супругу","Выбранный родственник","Человек в центре","Я","Загрузка…","Не удалось загрузить дерево.","Обновить","Пока нет анкет.","Нет записанных связей в этой ветви.","Сначала привяжите свою анкету в разделе «Я».","Вписать","Закрыть","Возраст","Память","Связи","Записанные связи","Проверьте противоречивые связи.","Дерево слишком большое для тестовой версии.","Перемещайте дерево или нажимайте + / −.","Связей нет","Необходимо подтверждение группы.","Супружеские пары","Поколения"],
+        tr:["Tüm aile","Baba tarafı","Anne tarafı","Eşimin tarafı","Seçilen akraba","Merkezdeki kişi","Ben","Yükleniyor…","Ağaç yüklenemedi.","Yenile","Henüz kayıt yok.","Bu dalda kayıtlı bağ yok.","Önce Ben bölümünde profilinizi bağlayın.","Sığdır","Kapat","Yaş","Anma","Bağlar","Kayıtlı bağlar","Çelişen bağları kontrol edin.","Ağaç test sürümü için çok büyük.","Ağacı kaydırın veya + / − düğmelerine basın.","Bağ yok","Grup doğrulanmalı.","Çiftler","Nesiller"],
+        en:["Whole family","Father’s side","Mother’s side","Spouse’s side","Selected relative","Person in focus","Me","Loading…","Could not load the tree.","Refresh","No profiles yet.","No recorded links in this branch.","Link your profile in Me first.","Fit","Close","Age","In memory","Relationships","Recorded relationships","Check conflicting relationships.","The tree is too large for this test version.","Scroll the tree or press + / −.","No links","Group verification required.","Couples","Generations"],
+        kk:["Бүкіл отбасы","Әке жағы","Ана жағы","Жұбайымның жағы","Таңдалған туыс","Орталықтағы адам","Мен","Жүктелуде…","Шежіре жүктелмеді.","Жаңарту","Әзірге сауалнама жоқ.","Бұл тармақта байланыс жоқ.","Алдымен «Мен» бөлімінде сауалнамаңызды байланыстырыңыз.","Сыйғызу","Жабу","Жасы","Еске алу","Байланыстар","Жазылған байланыстар","Қайшылықты байланыстарды тексеріңіз.","Шежіре сынақ нұсқасы үшін тым үлкен.","Шежірені жылжытыңыз немесе + / − басыңыз.","Байланыс жоқ","Топты растау қажет.","Жұптар","Ұрпақтар"],
+        az:["Bütün ailə","Ata tərəfi","Ana tərəfi","Həyat yoldaşımın tərəfi","Seçilmiş qohum","Mərkəzdəki şəxs","Mən","Yüklənir…","Ağac yüklənmədi.","Yenilə","Hələ anket yoxdur.","Bu qolda əlaqə yoxdur.","Əvvəl «Mən» bölməsində anketinizi bağlayın.","Sığdır","Bağla","Yaş","Xatirə","Əlaqələr","Qeyd edilmiş əlaqələr","Ziddiyyətli əlaqələri yoxlayın.","Ağac sınaq versiyası üçün çox böyükdür.","Ağacı sürüşdürün və ya + / − basın.","Əlaqə yoxdur","Qrup təsdiqlənməlidir.","Cütlüklər","Nəsillər"],
+        tg:["Тамоми оила","Тарафи падар","Тарафи модар","Тарафи ҳамсар","Хеши интихобшуда","Шахси марказӣ","Ман","Бор мешавад…","Шаҷара бор нашуд.","Навсозӣ","Ҳоло саволнома нест.","Дар ин шоха робита нест.","Аввал дар бахши «Ман» саволномаатонро пайваст кунед.","Ғунҷондан","Пӯшидан","Синну сол","Ёдбуд","Робитаҳо","Робитаҳои сабтшуда","Робитаҳои мухолифро санҷед.","Шаҷара барои нусхаи санҷишӣ хеле калон аст.","Шаҷараро ҳаракат диҳед ё + / − пахш кунед.","Робита нест","Тасдиқи гурӯҳ лозим аст.","Ҷуфтҳо","Наслҳо"]
     };
     const treeShift={father:-1,mother:-1,son:1,daughter:1,grandfather:-2,grandmother:-2,
         paternal_uncle:-1,paternal_aunt:-1,maternal_uncle:-1,maternal_aunt:-1,
@@ -1549,7 +1549,135 @@
     const treeSiblings=new Set(["older_brother","younger_brother","older_sister","younger_sister"]);
     let treeCache=null;
     const treePainted=new WeakMap();
-    function forgetTree(){treeCache=null;}
+    let treePortraitStop=null;
+    function stopTreePortraits(){
+        const stop=treePortraitStop;treePortraitStop=null;
+        if(stop)stop();
+    }
+    function forgetTree(){
+        stopTreePortraits();
+        if(treeCache?.photos)treeCache.photos.clear();
+        treeCache=null;
+    }
+    function treeAge(person){
+        const n=person.age_years;
+        if(!Number.isInteger(n)||n<0)return "";
+        const lang=document.documentElement.lang||"uz";
+        if(lang==="ru")return n+" "+({one:"год",few:"года",many:"лет",other:"лет"}[new Intl.PluralRules("ru").select(n)]);
+        if(lang==="en")return n+" "+(n===1?"year":"years");
+        return n+" "+({uz:"yoş",tr:"yaş",kk:"жас",az:"yaş",tg:"сол"}[lang]||"yoş");
+    }
+    function treeAvatar(person,size=48){
+        const avatar=node("span",person.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]||"").join("").toLocaleUpperCase());
+        Object.assign(avatar.style,{width:size+"px",height:size+"px",borderRadius:"50%",background:person.status==="deceased"?"#cdd5d9":person.gender==="female"?"#f0d1e2":"#c8e1ef",
+            display:"grid",placeItems:"center",position:"relative",overflow:"hidden",justifySelf:"center",fontSize:Math.round(size*.34)+"px",fontWeight:"700",flexShrink:"0",color:"#34566b"});
+        avatar.setAttribute("aria-hidden","true");
+        return avatar;
+    }
+    function setTreePortrait(avatar,photo){
+        const previous=avatar.querySelector("img");
+        if(previous?.getAttribute("src")===photo)return;
+        if(previous)previous.remove();
+        if(!photo)return;
+        const img=node("img");
+        img.alt="";img.decoding="async";
+        Object.assign(img.style,{position:"absolute",inset:"0",width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%"});
+        img.onerror=()=>img.remove();img.src=photo;avatar.append(img);
+    }
+    const treePhotoLimit=6,treePhotoCacheLimit=48;
+    function validTreePortrait(value){
+        return typeof value==="string"&&value.length<=109251&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+    }
+    // A view owns its observer and at most one in-flight batch. No background polling.
+    function watchTreePortraits(item,viewport,targets){
+        stopTreePortraits();
+        if(!targets.size)return;
+        const cache=item.photos,visible=new Set(),attempted=new Set();
+        let stopped=false,timer=null,controller=null,observer=null,fallback=null;
+        const live=()=>!stopped&&!document.hidden&&state===2&&treeCache===item&&verifiedGroup===item.group&&
+            window.Telegram?.WebApp?.initData===item.launch&&viewport.isConnected;
+        function recall(id){
+            const photo=cache.get(id);cache.delete(id);cache.set(id,photo);return photo;
+        }
+        function remember(id,photo){
+            cache.delete(id);cache.set(id,photo);
+            if(cache.size>treePhotoCacheLimit)cache.delete(cache.keys().next().value);
+        }
+        function schedule(){
+            if(!live()||controller||timer!==null)return;
+            if(![...visible].some(id=>!cache.has(id)&&!attempted.has(id)))return;
+            timer=setTimeout(()=>{timer=null;load();},35);
+        }
+        async function load(){
+            if(!live()||controller)return;
+            const ids=[...visible].filter(id=>!cache.has(id)&&!attempted.has(id)).slice(0,treePhotoLimit);
+            if(!ids.length)return;
+            ids.forEach(id=>attempted.add(id));
+            const c=new AbortController();controller=c;
+            const timeout=setTimeout(()=>c.abort(),24000);
+            try{
+                const r=await fetch(API_BASE+"/api/tree/photos",{method:"POST",headers:{"Content-Type":"application/json"},
+                    credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",signal:c.signal,
+                    body:JSON.stringify({initData:item.launch,ids})});
+                const result=await r.json();
+                if(!live()||c.signal.aborted)return;
+                if(r.status===403&&result.error==="member_inactive"){accessStopped();return;}
+                if(!r.ok||result.ok!==true||!Array.isArray(result.photos)||result.photos.length>ids.length)return;
+                const returned=new Map();
+                for(const p of result.photos){
+                    if(!p||!ids.includes(p.id)||returned.has(p.id)||!validTreePortrait(p.photo))return;
+                    returned.set(p.id,p.photo);
+                }
+                for(const id of ids){
+                    const photo=returned.get(id)||null;
+                    remember(id,photo);
+                    if(visible.has(id))setTreePortrait(targets.get(id).avatar,photo);
+                }
+            }catch{/* Keep initials; retry only on a new view or manual refresh. */}
+            finally{clearTimeout(timeout);if(controller===c)controller=null;schedule();}
+        }
+        function see(id,on){
+            if(!live())return;
+            const avatar=targets.get(id).avatar;
+            if(on){
+                visible.add(id);
+                if(cache.has(id))setTreePortrait(avatar,recall(id));
+            }else{
+                visible.delete(id);setTreePortrait(avatar,null);
+                attempted.delete(id);
+            }
+        }
+        if(typeof IntersectionObserver==="function"){
+            const lookup=new Map([...targets].map(([id,target])=>[target.card,id]));
+            // Root is the screen: clipping by the scrollable tree is respected too.
+            observer=new IntersectionObserver(entries=>{
+                if(!live())return;
+                for(const e of entries)see(lookup.get(e.target),e.isIntersecting);
+                schedule();
+            },{rootMargin:"40px",threshold:0});
+            for(const {card} of targets.values())observer.observe(card);
+        }else{
+            fallback=()=>{
+                if(!live())return;
+                const v=viewport.getBoundingClientRect(),left=Math.max(0,v.left),right=Math.min(window.innerWidth,v.right),
+                    top=Math.max(0,v.top),bottom=Math.min(window.innerHeight,v.bottom);
+                for(const [id,{card}] of targets){
+                    const r=card.getBoundingClientRect();
+                    see(id,right>left&&bottom>top&&r.right>left&&r.left<right&&r.bottom>top&&r.top<bottom);
+                }
+                schedule();
+            };
+            window.addEventListener("scroll",fallback,true);window.addEventListener("resize",fallback);
+            fallback();
+        }
+        treePortraitStop=()=>{
+            stopped=true;observer?.disconnect();
+            if(fallback){window.removeEventListener("scroll",fallback,true);window.removeEventListener("resize",fallback);}
+            if(timer!==null)clearTimeout(timer);
+            controller?.abort();
+            for(const {avatar} of targets.values())setTreePortrait(avatar,null);
+        };
+    }
     function treeText(){
         const lang=document.documentElement.lang||"uz";
         return treeWords[lang]||treeWords.uz;
@@ -1602,7 +1730,7 @@
         return selected;
     }
     function treeLayout(data,graph,visible,preferred){
-        const W=176,H=90,X=24,Y=78,PAD=20,positions=new Map(),levels=new Map(),bad=new Set();
+        const W=176,H=142,X=24,Y=78,PAD=20,positions=new Map(),levels=new Map(),bad=new Set();
         const remaining=new Set(visible),components=[],isolated=[];
         let width=0,height=PAD,maxGenerations=0;
         const cmp=(a,b)=>graph.byId.get(a).name.localeCompare(graph.byId.get(b).name)||a.localeCompare(b);
@@ -1654,7 +1782,7 @@
             if(c)p.x+=(width-c.width)/2;
         }
         const links=data.links.filter(l=>visible.has(l.source)&&visible.has(l.target));
-        return {positions,links,bad,levels,width:Math.max(width,216),height:Math.max(height,130),maxGenerations};
+        return {positions,links,bad,levels,width:Math.max(width,216),height:Math.max(160,...[...positions.values()].map(p=>p.y+p.h+PAD)),maxGenerations};
     }
     async function fetchTree(launch){
         const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -1667,7 +1795,8 @@
             if(!r.ok||data.ok!==true)throw Error(data.error||"tree");
             if(!Array.isArray(data.people)||data.people.length>300||!Array.isArray(data.links)||data.links.length>1200)throw Error("tree");
             for(const p of data.people)if(!UUID_RELATIVE.test(p.id)||typeof p.name!=="string"||!["male","female"].includes(p.gender)||
-                !["alive","deceased"].includes(p.status))throw Error("tree");
+                !["alive","deceased"].includes(p.status)||typeof p.has_photo!=="boolean"||
+                (p.age_years!==null&&(!Number.isInteger(p.age_years)||p.age_years<0)))throw Error("tree");
             return {data,graph:treeGraph(data)};
         }finally{clearTimeout(timer);}
     }
@@ -1675,7 +1804,8 @@
         const group=verifiedGroup,launch=window.Telegram?.WebApp?.initData;
         if(state!==2||!group||!launch)return null;
         if(treeCache?.group===group&&treeCache.launch===launch&&(treeCache.status==="pending"||Date.now()-treeCache.at<60000))return treeCache;
-        const item={group,launch,status:"pending",at:Date.now()};treeCache=item;
+        stopTreePortraits();
+        const item={group,launch,status:"pending",at:Date.now(),photos:new Map()};treeCache=item;
         fetchTree(launch).then(result=>{
             if(treeCache!==item||group!==verifiedGroup||state!==2)return;
             Object.assign(item,result,{status:"ready",at:Date.now()});renderTree();
@@ -1685,14 +1815,15 @@
         });
         return item;
     }
-    function treeCardDetails(panel,person,data,graph,t){
+    function treeCardDetails(panel,person,data,graph,t,item){
         const dlg=node("dialog"),body=node("div");
         Object.assign(dlg.style,{width:"min(92vw,440px)",maxHeight:"80vh",overflowY:"auto",boxSizing:"border-box",margin:"auto",
             padding:"18px",border:"0",borderRadius:"18px",color:"#19364a",background:"white"});
         Object.assign(body.style,{display:"grid",gap:"12px",overflowWrap:"anywhere"});
-        body.append(node("h2",person.name));
+        const avatar=treeAvatar(person,80);setTreePortrait(avatar,item.photos.get(person.id));
+        body.append(avatar,node("h2",person.name));
         if(person.id===data.self_id)body.append(node("strong",t[6]));
-        if(person.birth_year)body.append(node("p",t[15]+": "+person.birth_year));
+        const age=treeAge(person);if(age)body.append(node("p",t[15]+": "+age));
         if(person.status==="deceased")body.append(node("p","🕯 "+t[16]));
         body.append(node("strong",t[17]));
         const edges=graph.edges.get(person.id)||[];
@@ -1716,7 +1847,7 @@
         if(data.self_id)focus.value=data.self_id;else if(data.people.length)focus.value=data.people[0].id;
         focus.hidden=true;
         Object.assign(toolbar.style,{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:"8px"});
-        Object.assign(viewport.style,{width:"100%",height:"min(60vh,480px)",minHeight:"240px",overflow:"auto",
+        Object.assign(viewport.style,{width:"100%",height:"160px",maxHeight:"min(60vh,480px)",overflow:"auto",
             border:"1px solid #c7dce5",borderRadius:"12px",background:"#f3f8fa",overscrollBehavior:"contain",touchAction:"pan-x pan-y"});
         viewport.setAttribute("aria-label",t[21]);
         Object.assign(sizer.style,{position:"relative",overflow:"hidden"});
@@ -1729,6 +1860,7 @@
             scale=Math.max(.35,Math.min(1.5,value));
             stage.style.transform="scale("+scale+")";
             sizer.style.width=Math.ceil(layout.width*scale)+"px";sizer.style.height=Math.ceil(layout.height*scale)+"px";
+            viewport.style.height=(Math.max(160,Math.ceil(layout.height*scale)+2))+"px";
             if(keepCenter){viewport.scrollLeft=xx*scale-viewport.clientWidth/2;viewport.scrollTop=yy*scale-viewport.clientHeight/2;}
         }
         const minus=makeButton("−",()=>zoom(scale/1.2),false),plus=makeButton("+",()=>zoom(scale*1.2),false),
@@ -1755,6 +1887,8 @@
             }
         }
         function draw(){
+            stopTreePortraits();
+            const targets=new Map();
             const mode=select.value;focus.hidden=mode!=="selected";
             const ids=treeVisible(data,graph,mode,focus.value),preferred=mode==="selected"?focus.value:data.self_id;
             stage.replaceChildren();info.textContent="";
@@ -1777,13 +1911,15 @@
                     boxShadow:"0 2px 5px #1233",cursor:"pointer"});
                 const title=node("strong",person.name);
                 Object.assign(title.style,{display:"-webkit-box",WebkitLineClamp:"2",WebkitBoxOrient:"vertical",overflow:"hidden",overflowWrap:"anywhere",lineHeight:"1.15"});
-                const sub=node("span",[(self?"● "+t[6]:""),person.status==="deceased"?"🕯":"",person.birth_year||""].filter(Boolean).join(" · "));
+                const sub=node("span",[(self?"● "+t[6]:""),person.status==="deceased"?"🕯":"",treeAge(person)].filter(Boolean).join(" · "));
                 Object.assign(sub.style,{fontSize:"13px",color:self?"#116948":"#4e6574"});
-                card.append(title,sub);
-                card.addEventListener("click",()=>treeCardDetails(panel,person,data,graph,t));stage.append(card);
+                const avatar=treeAvatar(person);card.append(avatar,title,sub);
+                if(person.has_photo)targets.set(id,{card,avatar});
+                card.addEventListener("click",()=>treeCardDetails(panel,person,data,graph,t,item));stage.append(card);
             }
             zoom(1,false);const p=layout.positions.get(preferred);
             viewport.scrollLeft=p?Math.max(0,p.x+p.w/2-viewport.clientWidth/2):0;viewport.scrollTop=0;
+            watchTreePortraits(item,viewport,targets);
         }
         select.onchange=focus.onchange=draw;
         panel.replaceChildren(select,focus,toolbar,node("div",t[21]),info,viewport,
@@ -1794,6 +1930,7 @@
         if(document.hidden)return;
         const home=document.getElementById("home-page");
         if(home){
+            stopTreePortraits();
             // Never show placeholder zeros as real statistics before a tree has been loaded.
             const current=treeCache?.status==="ready"&&treeCache.group===verifiedGroup&&Date.now()-treeCache.at<60000?treeCache:null;
             const relatives=home.querySelector("#total-relatives"),families=home.querySelector("#total-families"),generations=home.querySelector("#total-generations");
@@ -1813,11 +1950,12 @@
             return;
         }
         const active=document.querySelector('.nav-item[aria-current="page"]')?.dataset.page;
-        if(active!=="tree")return;
+        if(active!=="tree"){stopTreePortraits();return;}
         const panel=document.getElementById("content")?.querySelector(":scope > .panel");
-        if(!panel)return;
+        if(!panel){stopTreePortraits();return;}
         const item=readTree(),status=item?.status||(state===1?"pending":"denied"),lang=document.documentElement.lang||"uz",old=treePainted.get(panel);
         if(old&&old.item===item&&old.status===status&&old.lang===lang)return;
+        stopTreePortraits();
         treePainted.set(panel,{item,status,lang});panel.setAttribute("data-no-translate","");
         const t=treeText();Object.assign(panel.style,{display:"grid",gap:"10px",minWidth:"0"});
         if(status==="ready")buildTree(panel,item,t);
