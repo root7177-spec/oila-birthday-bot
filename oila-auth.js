@@ -1409,9 +1409,131 @@
 
     const selfForms = new WeakMap();
 
+    const calendarLabels={
+        uz:["Yuklanmoqda…","Guruh tasdiqlanishi kerak.","Yaqin tuğilgan kunlar yöq.","Xotira sanalari yöq.","Yangilaş","Yuklab bölmadi.","Bugun","Ertaga","kun qoldi","Keyingi 7 kun","Keyingi 30 kun","Barçasini köriş","Körsatildi"],
+        ru:["Загрузка…","Необходимо подтверждение группы.","Нет ближайших дней рождения.","Нет памятных дат.","Обновить","Не удалось загрузить.","Сегодня","Завтра","дн. осталось","Ближайшие 7 дней","Ближайшие 30 дней","Посмотреть все","Показано"],
+        tr:["Yükleniyor…","Grup doğrulanmalıdır.","Yaklaşan doğum günü yok.","Anma tarihi yok.","Yenile","Yüklenemedi.","Bugün","Yarın","gün kaldı","Önümüzdeki 7 gün","Önümüzdeki 30 gün","Tümünü gör","Gösterilen"],
+        en:["Loading…","Group verification required.","No upcoming birthdays.","No memorial dates.","Refresh","Could not load.","Today","Tomorrow","days left","Next 7 days","Next 30 days","See all","Shown"],
+        kk:["Жүктелуде…","Топты растау қажет.","Алдағы туған күндер жоқ.","Еске алу күндері жоқ.","Жаңарту","Жүктеу мүмкін болмады.","Бүгін","Ертең","күн қалды","Алдағы 7 күн","Алдағы 30 күн","Барлығын көру","Көрсетілді"],
+        az:["Yüklənir…","Qrup təsdiqlənməlidir.","Yaxın ad günləri yoxdur.","Anım tarixləri yoxdur.","Yenilə","Yükləmək mümkün olmadı.","Bu gün","Sabah","gün qalıb","Növbəti 7 gün","Növbəti 30 gün","Hamısına bax","Göstərildi"],
+        tg:["Бор мешавад…","Гурӯҳ бояд тасдиқ шавад.","Зодрӯзҳои наздик нестанд.","Санаҳои ёдбуд нестанд.","Навсозӣ","Боргирӣ нашуд.","Имрӯз","Пагоҳ","рӯз монд","7 рӯзи оянда","30 рӯзи оянда","Ҳамаро дидан","Нишон дода шуд"]
+    };
+    let calendarCache=null;
+    const calendarPainted=new WeakMap();
+    function forgetCalendar(){calendarCache=null;}
+    async function fetchCalendar(launch){
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+        try{
+            const r=await fetch(API_BASE+"/api/calendar",{
+                method:"POST",headers:{"Content-Type":"application/json"},
+                credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",
+                signal:controller.signal,body:JSON.stringify({initData:launch})
+            });
+            const data=await r.json();
+            if(r.status===403&&data.error==="member_inactive")accessStopped();
+            if(!r.ok||data.ok!==true)throw Error("calendar");
+            return data;
+        }finally{clearTimeout(timer);}
+    }
+    function calendarData(){
+        const group=verifiedGroup,launch=window.Telegram?.WebApp?.initData;
+        if(state!==2||!group||!launch)return null;
+        if(calendarCache?.group===group&&calendarCache.launch===launch&&
+           (calendarCache.status==="pending"||Date.now()-calendarCache.at<60000))return calendarCache;
+        const item={group,launch,status:"pending",at:Date.now()};
+        calendarCache=item;
+        fetchCalendar(launch).then(data=>{
+            if(calendarCache!==item||verifiedGroup!==group||state!==2||window.Telegram?.WebApp?.initData!==launch)return;
+            if(!Array.isArray(data.birthdays)||!Array.isArray(data.memories)||
+               !Number.isSafeInteger(data.birthday_total)||!Number.isSafeInteger(data.memory_total)||
+               !/^\d{4}-\d{2}-\d{2}$/.test(data.today)||!/^\d{4}-\d{2}-\d{2}$/.test(data.until))throw Error("calendar");
+            for(const key of ["birthdays","memories"]){
+                const total=key==="birthdays"?data.birthday_total:data.memory_total;
+                if(total<0||data[key].length!==Math.min(total,100)||data[key].some(r=>
+                    typeof r?.name!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||
+                    !Number.isInteger(r.days)||r.days<0||r.days>29))throw Error("calendar");
+            }
+            item.data=data;item.status="ready";item.at=Date.now();renderCalendar();
+        }).catch(()=>{
+            if(calendarCache!==item)return;
+            item.status="error";item.at=Date.now();renderCalendar();
+        });
+        return item;
+    }
+    function renderCalendar(){
+        if(document.hidden)return;
+        const content=document.getElementById("content"),home=document.getElementById("home-page");
+        if(!content)return;
+        const targets=[];
+        if(home){
+            const birthday=home.querySelector("#birthday-list"),memory=home.querySelector("#memory-list");
+            if(birthday)targets.push({el:birthday,key:"birthdays",mini:true});
+            if(memory)targets.push({el:memory,key:"memories",mini:true});
+        }else{
+            // The app sets exactly one active navigation item before rendering its page.
+            const active=document.querySelector('.nav-item[aria-current="page"]')?.dataset.page;
+            if(active!=="birthdays"&&active!=="memories")return;
+            const panel=content.querySelector(":scope > .panel");
+            if(panel)targets.push({el:panel,key:active,mini:false});
+        }
+        if(!targets.length)return;
+        const lang=document.documentElement.lang||"uz",t=calendarLabels[lang]||calendarLabels.uz;
+        const item=calendarData(),status=item?.status||((state===1)?"pending":"denied");
+        function formatDate(value){return value.slice(8,10)+"."+value.slice(5,7)+"."+value.slice(0,4);}
+        function refresh(){forgetCalendar();renderCalendar();}
+        for(const {el,key,mini} of targets){
+            const old=calendarPainted.get(el);
+            if(old?.item===item&&old.status===status&&old.lang===lang&&old.key===key&&old.mini===mini)continue;
+            calendarPainted.set(el,{item,status,lang,key,mini});
+            el.setAttribute("data-no-translate","");
+            const list=node("div");
+            Object.assign(list.style,{display:"grid",gap:"8px",gridTemplateColumns:"minmax(0,1fr)"});
+            if(status!=="ready"){
+                const message=node("div",t[status==="pending"?0:status==="denied"?1:5]);
+                message.setAttribute("role","status");list.append(message);
+                if(status==="error")list.append(makeButton(t[4],refresh,false));
+            }else{
+                const data=item.data,birthday=key==="birthdays",total=birthday?data.birthday_total:data.memory_total;
+                const week=data[key].filter(r=>r.days<7);
+                const rows=mini?week.slice(0,5):data[key];
+                const range=node("div",mini?t[9]:t[10]+" · "+formatDate(data.today)+" – "+formatDate(data.until));
+                Object.assign(range.style,{fontSize:"14px",color:"#526e83",lineHeight:"1.4"});
+                list.append(range);
+                if(!rows.length)list.append(node("div",t[birthday?2:3]));
+                for(const row of rows){
+                    const card=node("div"),name=node("strong",row.name),date=node("div");
+                    const when=row.days===0?t[6]:row.days===1?t[7]:row.days+" "+t[8];
+                    date.textContent=formatDate(row.date)+" · "+when;
+                    Object.assign(card.style,{background:birthday?(row.days===0?"#e1f4e8":"#eaf4fb"):"#edf1f4",
+                        padding:"12px",borderRadius:"10px",display:"grid",gap:"5px",overflowWrap:"anywhere"});
+                    Object.assign(name.style,{fontSize:"17px"});
+                    Object.assign(date.style,{color:row.days===0&&birthday?"#116948":"#41596b",fontWeight:"500",fontSize:"15px"});
+                    card.append(name,date);list.append(card);
+                }
+                if(mini){
+                    list.append(navButton(t[11],key));
+                }else{
+                    if(total>rows.length)list.append(node("div",t[12]+": "+rows.length+" / "+total));
+                    list.append(makeButton(t[4],refresh,false));
+                }
+            }
+            el.replaceChildren(list);
+        }
+        const count=home?.querySelector("#upcoming-count");
+        if(count){
+            let value="—";
+            if(status==="ready"){
+                const n=item.data.birthdays.filter(r=>r.days<7).length;
+                value=String(n)+(n===100&&item.data.birthday_total>100?"+":"");
+            }
+            if(count.textContent!==value)count.textContent=value;
+        }
+    }
+
     const kinPages=new Map();
     let kinWrites=0;
     function forgetKinPages(){
+        forgetCalendar();
         for(const item of kinPages.values())clearTimeout(item.timer);
         kinPages.clear();
     }
@@ -3065,6 +3187,7 @@
             }
         }
         renderHome();
+        renderCalendar();
         renderAdminPanel();
         renderTrash();
         renderBirthdayAdmin();
@@ -3138,7 +3261,7 @@
         new MutationObserver(render).observe(document.documentElement, {
             attributes: true, attributeFilter: ["lang"]
         });
-        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();});
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();else renderCalendar();});
         window.addEventListener("pagehide",forgetKinPages);
         document.getElementById("menu-toggle")?.addEventListener("click",event=>{
             if(event.currentTarget.getAttribute("aria-expanded")!=="true")return;
