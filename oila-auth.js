@@ -671,6 +671,154 @@
         box.addEventListener("toggle",()=>{if(box.open&&!busy&&!data)run("list");});
     }
 
+    function renderHolidayAdmin(){
+        const anchor=document.getElementById("oila-admin-panel"),old=document.getElementById("oila-holidays");
+        if(!anchor||state!==2||!["owner","admin"].includes(verifiedGroup?.role)){old?.remove();return;}
+        if(old?.dataset.lang===anchor.dataset.lang)return;
+        old?.remove();
+        const box=node("details","","panel"),title=node("summary","🎉 Bayramlar"),status=node("div"),main=node("div");
+        box.id="oila-holidays";box.dataset.lang=anchor.dataset.lang;
+        box.setAttribute("data-no-translate","");
+        status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+        Object.assign(title.style,{cursor:"pointer",fontSize:"20px",fontWeight:"600",padding:"12px 0"});
+        Object.assign(status.style,{margin:"8px 0",fontWeight:"600"});
+        Object.assign(main.style,{display:"grid",gap:"12px",gridTemplateColumns:"minmax(0,1fr)",overflowWrap:"anywhere"});
+        box.append(title,status,main);anchor.before(box);
+        const names={new_year:"🎄 Yangi yil",defenders_day:"🛡 Vatan himoyaçilari kuni",womens_day:"🌷 Xalqaro xotin-qizlar kuni",
+            navruz:"🌱 Navröz bayrami",memory_day:"🕊 Xotira va qadrlash kuni",independence_day:"🇺🇿 Mustaqillik kuni",
+            teachers_day:"📚 Öqituvçi va murabbiylar kuni",constitution_day:"📖 Konstitutsiya kuni",
+            ramadan_hayit:"🌙 Ramazon hayiti",qurbon_hayit:"🌙 Qurbon hayiti"};
+        const path="/api/admin/holidays",group=verifiedGroup.name;
+        let data=null,busy=false,selected=null,screen="list";
+        function button(label,fn,primary=false){
+            const el=makeButton(label,()=>{if(!busy&&box.isConnected)fn();},primary);
+            Object.assign(el.style,{width:"100%",margin:"0",minHeight:"48px",fontSize:"16px"});
+            return el;
+        }
+        function note(message,error=false){status.textContent=message;status.style.color=error?"#ad3024":"#16734b";}
+        function top(){if(box.open)title.scrollIntoView({block:"nearest"});}
+        function field(el){
+            Object.assign(el.style,{width:"100%",minWidth:"0",boxSizing:"border-box",minHeight:"48px",fontSize:"16px",
+                padding:"12px",lineHeight:"1.5",border:"1px solid #afc5d5",borderRadius:"10px"});return el;
+        }
+        function block(text){
+            const el=node("div",text);
+            Object.assign(el.style,{whiteSpace:"pre-wrap",lineHeight:"1.5",padding:"14px",background:"#e7f7ee",color:"#193d32",borderRadius:"12px"});
+            return el;
+        }
+        const name=code=>names[code]||data?.holidays.find(x=>x.code===code)?.name||code;
+        async function run(action,fields={}){
+            if(busy||!box.isConnected)return;
+            busy=true;main.inert=true;note(action==="list"?"Yuklanmoqda…":"Saqlanmoqda…");
+            try{
+                const result=await adminRequest(path,{action,...fields});
+                if(!box.isConnected)return;
+                if(!Array.isArray(result.items)||!Array.isArray(result.holidays))throw Error();
+                if(action==="settings"&&result.enabled!==fields.enabled)throw Error();
+                if(action==="holiday"&&result.holidays.find(h=>h.code===fields.code)?.enabled!==fields.enabled)throw Error();
+                data=result;draw();note(action==="list"?"":action==="archive"?"Tabrik öçirildi.":"✅ Saqlandi.");
+            }catch{
+                note("Amal natijasini tekşirib bölmadi. Röyxatni yangilang.",true);
+                main.replaceChildren(button("Yangilaş",()=>run("list"),true));
+            }finally{busy=false;main.inert=false;}
+        }
+        function edit(item){
+            screen="edit";note("");
+            const code=selected,text=field(node("textarea")),count=node("div"),preview=block("");
+            text.rows=8;text.value=item?.text||"";text.setAttribute("aria-label","Tabrik matni");
+            const save=button("Saqlaş",()=>run(item?"edit":"add",{code,...(item?{id:item.id}:{}),text:text.value.trim()}),true);
+            function update(){
+                const n=[...text.value.trim()].length;
+                count.textContent=n+" / 700";count.style.color=n>700?"#ad3024":"inherit";
+                preview.textContent=text.value.trim()||"…";save.disabled=!n||n>700;
+            }
+            text.oninput=update;
+            main.replaceChildren(node("strong",name(code)),node("strong",item?"Tabrikni tahrirlaş":"Yangi tabrik"),text,count,save,
+                button("Bekor qiliş",async()=>{if(text.value===(item?.text||"")||await confirmChange("Özgartirişlar saqlanmaydi. Bekor qilinsinmi?")){if(!busy&&box.isConnected)draw();}}),
+                node("strong","👁 Oldindan köriş"),preview);
+            update();top();
+        }
+        async function confirmRun(message,action,fields){
+            if(busy)return;
+            busy=true;main.inert=true;
+            let ok=false;
+            try{ok=await confirmChange(message);}finally{busy=false;main.inert=false;}
+            if(ok&&box.isConnected)await run(action,fields);
+        }
+        function test(){
+            screen="test";note("");
+            const code=selected,view=node("div");
+            Object.assign(view.style,{display:"grid",gap:"12px"});
+            async function preview(){
+                if(busy||!view.isConnected)return;
+                busy=true;main.inert=true;note("Yuklanmoqda…");view.replaceChildren();
+                try{
+                    const p=await adminRequest(path,{action:"preview",code});
+                    if(!view.isConnected)return;
+                    if(p.code!==code||p.group!==group||typeof p.text!=="string"||typeof p.templateId!=="string")throw Error();
+                    const send=button("Guruhga yuboriş",async()=>{
+                        if(busy||!view.isConnected)return;
+                        busy=true;main.inert=true;
+                        try{
+                            if(!await confirmChange("Sinov tabrigini «"+p.group+"» guruhiga yuborasizmi?")||!view.isConnected)return;
+                            send.disabled=true;send.textContent="Yuborilmoqda…";
+                            const r=await adminRequest(path,{action:"send",code,confirmed:true,group:p.group,templateId:p.templateId,previewText:p.text});
+                            if(r.sent!==true)throw Error();
+                            send.replaceWith(node("strong","✅ Sinov tabrigi yuborildi."));
+                            note("✅ Yuborildi.");
+                        }catch{send.replaceWith(node("strong","Yuborilgani tasdiqlanmadi. Qayta urinişdan oldin guruhni tekşiring."));note("",true);}
+                        finally{busy=false;main.inert=false;}
+                    },true);
+                    view.append(node("strong","Guruh: "+p.group),block(p.text),send);note("");
+                }catch{note("Namuna yuklanmadi. Qayta urinib köring.",true);}
+                finally{busy=false;main.inert=false;}
+            }
+            main.replaceChildren(button("← Bayramlar",draw),node("strong","🧪 "+name(code)),view,button("Boşqa namuna",preview));
+            top();preview();
+        }
+        function draw(){
+            screen="list";
+            if(!data)return;
+            if(!data.holidays.some(h=>h.code===selected))selected=data.holidays[0]?.code||null;
+            const h=data.holidays.find(x=>x.code===selected);
+            const toggle=button(data.enabled?"✅ Yoqilgan · Öçiriş":"Öçirilgan · Yoqiş",()=>confirmRun(
+                data.enabled?"Bu guruhda avtomatik bayram tabriklari öçirilsinmi?":"«"+group+"» guruhida avtomatik bayram tabriklari yoqilsinmi?",
+                "settings",{enabled:!data.enabled}),true);
+            toggle.setAttribute("aria-pressed",String(data.enabled));
+            toggle.style.background=data.enabled?"#116948":"#42586c";
+            main.replaceChildren(node("strong","Bayram tabriklari · "+group),
+                node("div","Avtomatik tabriklar · "+data.time+" (Toşkent vaqti)"),toggle,
+                node("div","Vaqt tuğilgan kun tabriklari bilan umumiy."),button("Yangilaş",()=>run("list")));
+            if(!h)return;
+            const pick=field(node("select"));
+            pick.setAttribute("aria-label","Bayramni tanlaş");
+            for(const holiday of data.holidays){
+                const date=holiday.month&&holiday.day?String(holiday.day).padStart(2,"0")+"."+String(holiday.month).padStart(2,"0"):"";
+                pick.add(new Option((holiday.enabled?"✓ ":"○ ")+name(holiday.code)+(date?" · "+date:""),holiday.code));
+            }
+            pick.value=selected;pick.onchange=()=>{selected=pick.value;note("");draw();};
+            const holidayToggle=button(h.enabled?"✅ Bayram faol · Öçiriş":"Bayram öçirilgan · Yoqiş",()=>run("holiday",{code:h.code,enabled:!h.enabled}));
+            holidayToggle.setAttribute("aria-pressed",String(h.enabled));
+            if(h.enabled)Object.assign(holidayToggle.style,{background:"#e7f7ee",color:"#116948"});
+            main.append(pick,holidayToggle);
+            if(!h.month||!h.day)main.append(node("div","Hayit sanasi rasmiy tasdiqlangandan keyin belgilanadi."));
+            const items=data.items.filter(t=>t.code===h.code);
+            const trial=button("🧪 Sinov tabrigi",test);trial.disabled=!items.some(t=>t.enabled);
+            main.append(button("＋ Tabrik qöşiş",()=>edit(null),true),trial);
+            if(!items.length)main.append(node("p","Tabriklar yöq."));
+            for(const row of items){
+                const card=node("div");
+                Object.assign(card.style,{display:"grid",gap:"10px",padding:"12px 0",borderTop:"1px solid #bfd3df"});
+                const del=button("Öçiriş",()=>confirmRun("Bu tabrik öçirilsinmi?","archive",{code:h.code,id:row.id}));
+                del.style.color="#ad3024";
+                card.append(node("strong",row.enabled?"✅ Faol":"⏸ Faol emas"),block(row.text),button("Tahrirlaş",()=>edit(row),true),
+                    button(row.enabled?"Faolsizlantiriş":"Faollaştiriş",()=>run("toggle",{code:h.code,id:row.id,enabled:!row.enabled})),del);
+                main.append(card);
+            }
+        }
+        box.addEventListener("toggle",()=>{if(box.open&&!busy&&screen==="list")run("list");});
+    }
+
     function renderTrash(){
         const admin=document.getElementById("oila-admin-panel");
         const old=document.getElementById("oila-trash");
@@ -2594,6 +2742,7 @@
         renderAdminPanel();
         renderTrash();
         renderBirthdayAdmin();
+        renderHolidayAdmin();
         renderSelfProfile();
         renderRelatives();
         renderClaims();
