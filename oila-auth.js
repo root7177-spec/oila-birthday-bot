@@ -1530,10 +1530,308 @@
         }
     }
 
+    // Tree data is loaded only when opening the tree, never during background polling.
+    const treeWords={
+        uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Tuğilgan yil","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölina­di.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
+        ru:["Вся семья","По отцу","По матери","По супругу","Выбранный родственник","Человек в центре","Я","Загрузка…","Не удалось загрузить дерево.","Обновить","Пока нет анкет.","Нет записанных связей в этой ветви.","Сначала привяжите свою анкету в разделе «Я».","Вписать","Закрыть","Год рождения","Память","Связи","Записанные связи","Проверьте противоречивые связи.","Дерево слишком большое для тестовой версии.","Перемещайте дерево или нажимайте + / −.","Связей нет","Необходимо подтверждение группы.","Супружеские пары","Поколения"],
+        tr:["Tüm aile","Baba tarafı","Anne tarafı","Eşimin tarafı","Seçilen akraba","Merkezdeki kişi","Ben","Yükleniyor…","Ağaç yüklenemedi.","Yenile","Henüz kayıt yok.","Bu dalda kayıtlı bağ yok.","Önce Ben bölümünde profilinizi bağlayın.","Sığdır","Kapat","Doğum yılı","Anma","Bağlar","Kayıtlı bağlar","Çelişen bağları kontrol edin.","Ağaç test sürümü için çok büyük.","Ağacı kaydırın veya + / − düğmelerine basın.","Bağ yok","Grup doğrulanmalı.","Çiftler","Nesiller"],
+        en:["Whole family","Father’s side","Mother’s side","Spouse’s side","Selected relative","Person in focus","Me","Loading…","Could not load the tree.","Refresh","No profiles yet.","No recorded links in this branch.","Link your profile in Me first.","Fit","Close","Birth year","In memory","Relationships","Recorded relationships","Check conflicting relationships.","The tree is too large for this test version.","Scroll the tree or press + / −.","No links","Group verification required.","Couples","Generations"],
+        kk:["Бүкіл отбасы","Әке жағы","Ана жағы","Жұбайымның жағы","Таңдалған туыс","Орталықтағы адам","Мен","Жүктелуде…","Шежіре жүктелмеді.","Жаңарту","Әзірге сауалнама жоқ.","Бұл тармақта байланыс жоқ.","Алдымен «Мен» бөлімінде сауалнамаңызды байланыстырыңыз.","Сыйғызу","Жабу","Туған жылы","Еске алу","Байланыстар","Жазылған байланыстар","Қайшылықты байланыстарды тексеріңіз.","Шежіре сынақ нұсқасы үшін тым үлкен.","Шежірені жылжытыңыз немесе + / − басыңыз.","Байланыс жоқ","Топты растау қажет.","Жұптар","Ұрпақтар"],
+        az:["Bütün ailə","Ata tərəfi","Ana tərəfi","Həyat yoldaşımın tərəfi","Seçilmiş qohum","Mərkəzdəki şəxs","Mən","Yüklənir…","Ağac yüklənmədi.","Yenilə","Hələ anket yoxdur.","Bu qolda əlaqə yoxdur.","Əvvəl «Mən» bölməsində anketinizi bağlayın.","Sığdır","Bağla","Doğum ili","Xatirə","Əlaqələr","Qeyd edilmiş əlaqələr","Ziddiyyətli əlaqələri yoxlayın.","Ağac sınaq versiyası üçün çox böyükdür.","Ağacı sürüşdürün və ya + / − basın.","Əlaqə yoxdur","Qrup təsdiqlənməlidir.","Cütlüklər","Nəsillər"],
+        tg:["Тамоми оила","Тарафи падар","Тарафи модар","Тарафи ҳамсар","Хеши интихобшуда","Шахси марказӣ","Ман","Бор мешавад…","Шаҷара бор нашуд.","Навсозӣ","Ҳоло саволнома нест.","Дар ин шоха робита нест.","Аввал дар бахши «Ман» саволномаатонро пайваст кунед.","Ғунҷондан","Пӯшидан","Соли таваллуд","Ёдбуд","Робитаҳо","Робитаҳои сабтшуда","Робитаҳои мухолифро санҷед.","Шаҷара барои нусхаи санҷишӣ хеле калон аст.","Шаҷараро ҳаракат диҳед ё + / − пахш кунед.","Робита нест","Тасдиқи гурӯҳ лозим аст.","Ҷуфтҳо","Наслҳо"]
+    };
+    const treeShift={father:-1,mother:-1,son:1,daughter:1,grandfather:-2,grandmother:-2,
+        paternal_uncle:-1,paternal_aunt:-1,maternal_uncle:-1,maternal_aunt:-1,
+        niece_nephew:1,cousin:0,older_brother:0,younger_brother:0,older_sister:0,younger_sister:0,
+        husband:0,wife:0,sister_spouse:0,father_in_law:-1,mother_in_law:-1};
+    const treeSpouses=new Set(["husband","wife"]);
+    const treeParents=new Set(["father","mother","son","daughter"]);
+    const treeSiblings=new Set(["older_brother","younger_brother","older_sister","younger_sister"]);
+    let treeCache=null;
+    const treePainted=new WeakMap();
+    function forgetTree(){treeCache=null;}
+    function treeText(){
+        const lang=document.documentElement.lang||"uz";
+        return treeWords[lang]||treeWords.uz;
+    }
+    function treeGraph(data){
+        const byId=new Map(data.people.map(p=>[p.id,p]));
+        if(byId.size!==data.people.length||data.self_id!==null&&!byId.has(data.self_id))throw Error("tree");
+        const edges=new Map(data.people.map(p=>[p.id,[]]));
+        for(const link of data.links){
+            if(!byId.has(link.source)||!byId.has(link.target)||link.source===link.target)throw Error("tree");
+            const delta=Object.hasOwn(treeShift,link.type)?treeShift[link.type]:null;
+            edges.get(link.source).push({id:link.target,delta,link,forward:true});
+            edges.get(link.target).push({id:link.source,delta:delta===null?null:-delta,link,forward:false});
+        }
+        return {byId,edges};
+    }
+    function treeComponent(graph,root,allowed,knownOnly=false){
+        const visited=new Set();
+        if(!root||!allowed.has(root))return visited;
+        const queue=[root];visited.add(root);
+        for(let i=0;i<queue.length;i++)for(const e of graph.edges.get(queue[i])||[]){
+            if((!knownOnly||e.delta!==null)&&allowed.has(e.id)&&!visited.has(e.id)){visited.add(e.id);queue.push(e.id);}
+        }
+        return visited;
+    }
+    function treeVisible(data,graph,mode,focus){
+        const all=new Set(graph.byId.keys()),root=data.self_id;
+        if(mode==="whole")return all;
+        if(mode==="selected")return treeComponent(graph,focus,all);
+        if(!root)return new Set();
+        const selected=new Set([root]),seeds=[];
+        const add=id=>{if(id!==root&&!selected.has(id)){selected.add(id);seeds.push(id);}};
+        for(const e of graph.edges.get(root)||[]){
+            const type=e.link.type,person=graph.byId.get(e.id);
+            // Inverse child links explicitly identify the source parent, by stored gender.
+            const isParent=e.delta===-1&&treeParents.has(type);
+            if(mode==="father"&&((isParent&&person.gender==="male")||
+                e.forward&&["paternal_uncle","paternal_aunt"].includes(type)))add(e.id);
+            if(mode==="mother"&&((isParent&&person.gender==="female")||
+                e.forward&&["maternal_uncle","maternal_aunt"].includes(type)))add(e.id);
+            if(mode==="spouse"&&(treeSpouses.has(type)||e.forward&&["father_in_law","mother_in_law"].includes(type)))add(e.id);
+        }
+        // Only explicit ancestors and siblings of branch members. Do not walk
+        // through the root into the opposite side or guess a grandparent's side.
+        for(let i=0;i<seeds.length;i++)for(const e of graph.edges.get(seeds[i])||[]){
+            if(e.delta===-1&&treeParents.has(e.link.type)||
+                e.delta===-2&&["grandfather","grandmother"].includes(e.link.type)||
+                e.delta===0&&treeSiblings.has(e.link.type))add(e.id);
+        }
+        return selected;
+    }
+    function treeLayout(data,graph,visible,preferred){
+        const W=176,H=90,X=24,Y=78,PAD=20,positions=new Map(),levels=new Map(),bad=new Set();
+        const remaining=new Set(visible),components=[],isolated=[];
+        let width=0,height=PAD,maxGenerations=0;
+        const cmp=(a,b)=>graph.byId.get(a).name.localeCompare(graph.byId.get(b).name)||a.localeCompare(b);
+        const order=[preferred,...Array.from(visible).sort(cmp)].filter(Boolean);
+        for(const root of order){
+            if(!remaining.has(root))continue;
+            const members=treeComponent(graph,root,remaining,true);
+            for(const id of members)remaining.delete(id);
+            if(members.size===1&&root!==preferred){isolated.push(root);continue;}
+            const rank=new Map([[root,0]]),queue=[root];
+            for(let i=0;i<queue.length;i++)for(const e of graph.edges.get(queue[i])||[]){
+                if(e.delta===null||!members.has(e.id))continue;
+                const n=rank.get(queue[i])+e.delta;
+                if(!rank.has(e.id)){rank.set(e.id,n);queue.push(e.id);}
+                else if(rank.get(e.id)!==n)bad.add(e.link);
+            }
+            const rows=new Map();
+            for(const [id,n] of rank){if(!rows.has(n))rows.set(n,[]);rows.get(n).push(id);levels.set(id,n);}
+            const min=Math.min(...rows.keys()),max=Math.max(...rows.keys());
+            maxGenerations=Math.max(maxGenerations,max-min+1);
+            const rw=Math.max(...[...rows.values()].map(r=>r.length))* (W+X)-X;
+            const cw=rw+2*PAD;
+            for(const [n,row] of rows){
+                // Put spouse cards next to each other, without inferring marriage.
+                const sorted=row.sort(cmp),arr=[],left=new Set(sorted);
+                if(left.has(root)){arr.push(root);left.delete(root);}
+                for(let z=0;z<arr.length||left.size;z++){
+                    if(z===arr.length){const id=left.values().next().value;arr.push(id);left.delete(id);}
+                    for(const e of graph.edges.get(arr[z])||[])if(treeSpouses.has(e.link.type)&&left.has(e.id)){
+                        arr.push(e.id);left.delete(e.id);
+                    }
+                }
+                const offset=PAD+(rw-(arr.length*(W+X)-X))/2;
+                arr.forEach((id,i)=>positions.set(id,{x:offset+i*(W+X),y:height+(n-min)*(H+Y),w:W,h:H,component:components.length}));
+            }
+            components.push({y:height,width:cw,height:(max-min)*(H+Y)+H,root});
+            width=Math.max(width,cw);height+=(max-min)*(H+Y)+H+2*PAD+24;
+        }
+        // Unconnected profiles stay visible, but are not assigned invented relatives.
+        if(isolated.length){
+            const columns=Math.min(3,Math.max(1,isolated.length));
+            isolated.sort(cmp).forEach((id,i)=>positions.set(id,{x:PAD+(i%columns)*(W+X),y:height+Math.floor(i/columns)*(H+24),w:W,h:H,component:components.length}));
+            width=Math.max(width,2*PAD+columns*(W+X)-X);height+=Math.ceil(isolated.length/columns)*(H+24)+PAD;
+            maxGenerations=Math.max(maxGenerations,1);
+        }
+        // Center smaller component blocks under the widest.
+        for(const p of positions.values()){
+            const c=components[p.component];
+            if(c)p.x+=(width-c.width)/2;
+        }
+        const links=data.links.filter(l=>visible.has(l.source)&&visible.has(l.target));
+        return {positions,links,bad,levels,width:Math.max(width,216),height:Math.max(height,130),maxGenerations};
+    }
+    async function fetchTree(launch){
+        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+        try{
+            const r=await fetch(API_BASE+"/api/tree",{method:"POST",headers:{"Content-Type":"application/json"},
+                credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",redirect:"error",signal:controller.signal,
+                body:JSON.stringify({initData:launch})});
+            const data=await r.json();
+            if(r.status===403&&data.error==="member_inactive")accessStopped();
+            if(!r.ok||data.ok!==true)throw Error(data.error||"tree");
+            if(!Array.isArray(data.people)||data.people.length>300||!Array.isArray(data.links)||data.links.length>1200)throw Error("tree");
+            for(const p of data.people)if(!UUID_RELATIVE.test(p.id)||typeof p.name!=="string"||!["male","female"].includes(p.gender)||
+                !["alive","deceased"].includes(p.status))throw Error("tree");
+            return {data,graph:treeGraph(data)};
+        }finally{clearTimeout(timer);}
+    }
+    function readTree(){
+        const group=verifiedGroup,launch=window.Telegram?.WebApp?.initData;
+        if(state!==2||!group||!launch)return null;
+        if(treeCache?.group===group&&treeCache.launch===launch&&(treeCache.status==="pending"||Date.now()-treeCache.at<60000))return treeCache;
+        const item={group,launch,status:"pending",at:Date.now()};treeCache=item;
+        fetchTree(launch).then(result=>{
+            if(treeCache!==item||group!==verifiedGroup||state!==2)return;
+            Object.assign(item,result,{status:"ready",at:Date.now()});renderTree();
+        }).catch(error=>{
+            if(treeCache!==item)return;
+            item.status="error";item.error=error.message;item.at=Date.now();renderTree();
+        });
+        return item;
+    }
+    function treeCardDetails(panel,person,data,graph,t){
+        const dlg=node("dialog"),body=node("div");
+        Object.assign(dlg.style,{width:"min(92vw,440px)",maxHeight:"80vh",overflowY:"auto",boxSizing:"border-box",margin:"auto",
+            padding:"18px",border:"0",borderRadius:"18px",color:"#19364a",background:"white"});
+        Object.assign(body.style,{display:"grid",gap:"12px",overflowWrap:"anywhere"});
+        body.append(node("h2",person.name));
+        if(person.id===data.self_id)body.append(node("strong",t[6]));
+        if(person.birth_year)body.append(node("p",t[15]+": "+person.birth_year));
+        if(person.status==="deceased")body.append(node("p","🕯 "+t[16]));
+        body.append(node("strong",t[17]));
+        const edges=graph.edges.get(person.id)||[];
+        if(!edges.length)body.append(node("div",t[22]));
+        for(const e of edges){
+            const l=e.link;
+            // Preserve the actual recorded direction; no guessed inverse labels.
+            body.append(node("div",graph.byId.get(l.source).name+" → "+relationLabel(l.type)+" → "+graph.byId.get(l.target).name));
+        }
+        body.append(makeButton(t[14],()=>dlg.close(),false));dlg.append(body);panel.append(dlg);
+        dlg.onclose=()=>dlg.remove();dlg.showModal();
+    }
+    function buildTree(panel,item,t){
+        const {data,graph}=item,select=node("select"),focus=node("select"),toolbar=node("div"),viewport=node("div"),sizer=node("div"),stage=node("div"),info=node("div");
+        const modes=["whole","father","mother","spouse","selected"];
+        Object.assign(select.style,{width:"100%",minHeight:"48px",fontSize:"16px"});
+        for(let i=0;i<modes.length;i++)select.add(new Option(t[i],modes[i]));
+        select.value="whole";select.setAttribute("aria-label",t[0]);
+        focus.setAttribute("aria-label",t[5]);Object.assign(focus.style,{width:"100%",minHeight:"48px",fontSize:"16px"});
+        for(const p of [...data.people].sort((a,b)=>a.name.localeCompare(b.name)))focus.add(new Option(p.name,p.id));
+        if(data.self_id)focus.value=data.self_id;else if(data.people.length)focus.value=data.people[0].id;
+        focus.hidden=true;
+        Object.assign(toolbar.style,{display:"grid",gridTemplateColumns:"1fr 1fr 1.4fr",gap:"8px"});
+        Object.assign(viewport.style,{width:"100%",height:"min(60vh,480px)",minHeight:"240px",overflow:"auto",
+            border:"1px solid #c7dce5",borderRadius:"12px",background:"#f3f8fa",overscrollBehavior:"contain",touchAction:"pan-x pan-y"});
+        viewport.setAttribute("aria-label",t[21]);
+        Object.assign(sizer.style,{position:"relative",overflow:"hidden"});
+        Object.assign(stage.style,{position:"absolute",left:"0",top:"0",transformOrigin:"0 0"});
+        sizer.append(stage);viewport.append(sizer);
+        let scale=1,layout=null;
+        function zoom(value,keepCenter=true){
+            if(!layout)return;
+            const old=scale,xx=(viewport.scrollLeft+viewport.clientWidth/2)/old,yy=(viewport.scrollTop+viewport.clientHeight/2)/old;
+            scale=Math.max(.35,Math.min(1.5,value));
+            stage.style.transform="scale("+scale+")";
+            sizer.style.width=Math.ceil(layout.width*scale)+"px";sizer.style.height=Math.ceil(layout.height*scale)+"px";
+            if(keepCenter){viewport.scrollLeft=xx*scale-viewport.clientWidth/2;viewport.scrollTop=yy*scale-viewport.clientHeight/2;}
+        }
+        const minus=makeButton("−",()=>zoom(scale/1.2),false),plus=makeButton("+",()=>zoom(scale*1.2),false),
+            fit=makeButton(t[13],()=>{if(layout){zoom(Math.min(1,viewport.clientWidth/layout.width,viewport.clientHeight/layout.height),false);viewport.scrollLeft=viewport.scrollTop=0;}},false);
+        toolbar.append(minus,plus,fit);
+        function line(l){
+            const a=layout.positions.get(l.source),b=layout.positions.get(l.target);
+            if(!a||!b)return;
+            const x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2;
+            const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+            const edge=node("div"),bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
+            const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
+            Object.assign(edge.style,{position:"absolute",left:x1+"px",top:y1+"px",width:len+"px",height:"0",
+                borderTop:"2px "+(bad?"dashed":"solid")+" "+color,transformOrigin:"0 0",transform:"rotate("+Math.atan2(dy,dx)+"rad)",
+                pointerEvents:"none"});
+            stage.append(edge);
+            // Label the open vertical gap only. All labels are also available in card details.
+            if(Math.abs(dx)<a.w*1.2&&Math.abs(dy)>=a.h+50&&Math.abs(dy)<2*(a.h+78)){
+                const label=node("span",relationLabel(l.type));
+                Object.assign(label.style,{position:"absolute",left:(x1+x2)/2+"px",top:(y1+y2)/2+"px",transform:"translate(-50%,-50%)",
+                    fontSize:"12px",background:"#f3f8fa",padding:"2px 5px",borderRadius:"4px",maxWidth:"130px",
+                    whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",color,pointerEvents:"none"});
+                stage.append(label);
+            }
+        }
+        function draw(){
+            const mode=select.value;focus.hidden=mode!=="selected";
+            const ids=treeVisible(data,graph,mode,focus.value),preferred=mode==="selected"?focus.value:data.self_id;
+            stage.replaceChildren();info.textContent="";
+            if(!data.people.length){info.textContent=t[10];viewport.hidden=true;toolbar.style.display="none";return;}
+            if(!ids.size||(mode!=="whole"&&mode!=="selected"&&ids.size===1)){
+                info.textContent=!data.self_id&&mode!=="selected"?t[12]:t[11];viewport.hidden=true;toolbar.style.display="none";return;
+            }
+            viewport.hidden=false;toolbar.style.display="grid";
+            layout=treeLayout(data,graph,ids,preferred);
+            if(layout.bad.size)info.textContent=t[19];
+            stage.style.width=layout.width+"px";stage.style.height=layout.height+"px";
+            for(const l of layout.links)line(l);
+            for(const [id,p] of layout.positions){
+                const person=graph.byId.get(id),self=id===data.self_id,card=node("button");
+                card.type="button";card.setAttribute("aria-label",person.name);
+                Object.assign(card.style,{position:"absolute",left:p.x+"px",top:p.y+"px",width:p.w+"px",height:p.h+"px",boxSizing:"border-box",
+                    padding:"8px",margin:"0",borderRadius:"12px",border:self?"2px solid #168253":"1px solid #abc7d5",
+                    background:person.status==="deceased"?"#e8edf0":self?"#dff5ea":person.gender==="female"?"#f9eaf1":"#e6f1fa",
+                    color:"#23465c",display:"grid",alignContent:"center",gap:"5px",fontSize:"15px",textAlign:"center",overflow:"hidden",
+                    boxShadow:"0 2px 5px #1233",cursor:"pointer"});
+                const title=node("strong",person.name);
+                Object.assign(title.style,{display:"-webkit-box",WebkitLineClamp:"2",WebkitBoxOrient:"vertical",overflow:"hidden",overflowWrap:"anywhere",lineHeight:"1.15"});
+                const sub=node("span",[(self?"● "+t[6]:""),person.status==="deceased"?"🕯":"",person.birth_year||""].filter(Boolean).join(" · "));
+                Object.assign(sub.style,{fontSize:"13px",color:self?"#116948":"#4e6574"});
+                card.append(title,sub);
+                card.addEventListener("click",()=>treeCardDetails(panel,person,data,graph,t));stage.append(card);
+            }
+            zoom(1,false);const p=layout.positions.get(preferred);
+            viewport.scrollLeft=p?Math.max(0,p.x+p.w/2-viewport.clientWidth/2):0;viewport.scrollTop=0;
+        }
+        select.onchange=focus.onchange=draw;
+        panel.replaceChildren(select,focus,toolbar,node("div",t[21]),info,viewport,
+            makeButton(t[9],()=>{forgetTree();renderTree();},false));
+        draw();
+    }
+    function renderTree(){
+        if(document.hidden)return;
+        const home=document.getElementById("home-page");
+        if(home){
+            // Never show placeholder zeros as real statistics before a tree has been loaded.
+            const current=treeCache?.status==="ready"&&treeCache.group===verifiedGroup&&Date.now()-treeCache.at<60000?treeCache:null;
+            const relatives=home.querySelector("#total-relatives"),families=home.querySelector("#total-families"),generations=home.querySelector("#total-generations");
+            const put=(el,value)=>{if(el&&el.textContent!==String(value))el.textContent=String(value);};
+            const label=families?.parentElement?.querySelector("p");
+            if(label&&label.textContent!==treeText()[24]){label.textContent=treeText()[24];label.setAttribute("data-no-translate","");}
+            if(current){
+                if(!current.stats){
+                    const {data,graph}=current,visible=new Set(graph.byId.keys());
+                    const layout=treeLayout(data,graph,visible,data.self_id);
+                    const pairs=new Set(data.links.filter(l=>treeSpouses.has(l.type)).map(l=>[l.source,l.target].sort().join(":")));
+                    current.stats={relatives:data.people.length-(data.self_id?1:0),pairs:pairs.size,
+                        generations:layout.bad.size?"—":layout.maxGenerations};
+                }
+                put(relatives,current.stats.relatives);put(families,current.stats.pairs);put(generations,current.stats.generations);
+            }else{put(relatives,"—");put(families,"—");put(generations,"—");}
+            return;
+        }
+        const active=document.querySelector('.nav-item[aria-current="page"]')?.dataset.page;
+        if(active!=="tree")return;
+        const panel=document.getElementById("content")?.querySelector(":scope > .panel");
+        if(!panel)return;
+        const item=readTree(),status=item?.status||(state===1?"pending":"denied"),lang=document.documentElement.lang||"uz",old=treePainted.get(panel);
+        if(old&&old.item===item&&old.status===status&&old.lang===lang)return;
+        treePainted.set(panel,{item,status,lang});panel.setAttribute("data-no-translate","");
+        const t=treeText();Object.assign(panel.style,{display:"grid",gap:"10px",minWidth:"0"});
+        if(status==="ready")buildTree(panel,item,t);
+        else{
+            panel.replaceChildren(node("div",status==="pending"?t[7]:status==="denied"?t[23]:item.error==="tree_too_large"?t[20]:t[8]));
+            if(status==="error")panel.append(makeButton(t[9],()=>{forgetTree();renderTree();},false));
+        }
+    }
+
     const kinPages=new Map();
     let kinWrites=0;
     function forgetKinPages(){
         forgetCalendar();
+        forgetTree();
         for(const item of kinPages.values())clearTimeout(item.timer);
         kinPages.clear();
     }
@@ -3188,6 +3486,7 @@
         }
         renderHome();
         renderCalendar();
+        renderTree();
         renderAdminPanel();
         renderTrash();
         renderBirthdayAdmin();
@@ -3261,7 +3560,7 @@
         new MutationObserver(render).observe(document.documentElement, {
             attributes: true, attributeFilter: ["lang"]
         });
-        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();else renderCalendar();});
+        document.addEventListener("visibilitychange",()=>{if(document.hidden)forgetKinPages();else {renderCalendar();renderTree();}});
         window.addEventListener("pagehide",forgetKinPages);
         document.getElementById("menu-toggle")?.addEventListener("click",event=>{
             if(event.currentTarget.getAttribute("aria-expanded")!=="true")return;
