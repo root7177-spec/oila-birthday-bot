@@ -27,6 +27,19 @@
     const backgrounds = ["#e1edf5", "#e1efff", "#e3f5ed", "#fff0dd", "#fff0dd"];
     let state = 1;
     let verifiedGroup = null;
+    const isProductionGroup = () => verifiedGroup?.mode === "production";
+    const canManageGroup = () => verifiedGroup?.canManage === true;
+    // Production labels are selected only after the server verifies group mode.
+    const liveCopy = {
+        uz:["Haqiqiy ma’lumotlarni kiriting. Surat va şaxsiy ma’lumotlarni rozilik bilan qöşing.","Anketani töldiring.","Ism va familiyani tekşiring.","Telefon raqamingizni xalqaro formatda yoki 9 xonali raqam sifatida kiriting. Raqam odatda yaşirin.","Töğri telefon raqamini kiriting yoki maydonni böş qoldiring.","Familiya, ism va tuğilgan sanani anketadagidek kiriting."],
+        ru:["Введите настоящие данные. Добавляйте фотографии и личные данные с согласия человека.","Заполните анкету.","Проверьте имя и фамилию.","Введите номер в международном формате или 9 цифр узбекского номера. По умолчанию номер скрыт.","Введите корректный номер или оставьте поле пустым.","Введите фамилию, имя и дату рождения как в анкете."],
+        en:["Enter real information. Add photos and personal details with consent.","Complete your profile.","Check the first and last names.","Use international format or 9 digits for an Uzbek number. The number is hidden by default.","Enter a valid number or leave the field empty.","Enter the surname, first name and birth date exactly as in the profile."],
+        tr:["Gerçek bilgileri girin. Fotoğraf ve kişisel bilgileri izin alarak ekleyin.","Profili doldurun.","Adı ve soyadı kontrol edin.","Uluslararası biçimde veya Özbek numarası için 9 rakam girin. Numara varsayılan olarak gizlidir.","Geçerli bir numara girin veya alanı boş bırakın.","Soyadı, adı ve doğum tarihini profildeki gibi girin."],
+        kk:["Нақты деректерді енгізіңіз. Фотосурет пен жеке деректерді келісіммен қосыңыз.","Сауалнаманы толтырыңыз.","Аты мен тегін тексеріңіз.","Халықаралық форматты немесе өзбек нөмірінің 9 цифрын енгізіңіз. Нөмір әдепкіде жасырын.","Дұрыс нөмірді енгізіңіз немесе бос қалдырыңыз.","Тегін, атын және туған күнін сауалнамадағыдай енгізіңіз."],
+        az:["Həqiqi məlumatları daxil edin. Şəkil və şəxsi məlumatları razılıqla əlavə edin.","Anketi doldurun.","Adı və soyadı yoxlayın.","Beynəlxalq formatda və ya Özbəkistan nömrəsinin 9 rəqəmini daxil edin. Nömrə ilkin olaraq gizlidir.","Düzgün nömrə daxil edin və ya sahəni boş saxlayın.","Soyadı, adı və doğum tarixini anketdəki kimi daxil edin."],
+        tg:["Маълумоти воқеиро ворид кунед. Аксҳо ва маълумоти шахсиро бо розигӣ илова кунед.","Саволномаро пур кунед.","Ном ва насабро санҷед.","Рақамро дар шакли байналмилалӣ ё 9 рақами Ӯзбекистон ворид кунед. Рақам ба таври пешфарз пинҳон аст.","Рақами дурустро ворид кунед ё майдонро холӣ гузоред.","Насаб, ном ва санаи таваллудро мисли саволнома ворид кунед."]
+    };
+    const liveLabels = () => liveCopy[document.documentElement.lang] || liveCopy.uz;
     let groupError = null;
 
     function renderHome() {
@@ -1148,7 +1161,7 @@
     function renderTrash(){
         const admin=document.getElementById("oila-admin-panel");
         const old=document.getElementById("oila-trash");
-        if(!admin||state!==2||!["owner","admin"].includes(verifiedGroup?.role)){old?.remove();return;}
+        if(!admin||state!==2||isProductionGroup()||!["owner","admin"].includes(verifiedGroup?.role)){old?.remove();return;}
         if(old && old.dataset.lang===admin.dataset.lang)return;
         old?.remove();
         const t=trashLabels(),labels=relativeLabels();
@@ -1235,7 +1248,7 @@
         existing?.remove();
         const labels = adminText[lang] || adminText.uz;
         const access=accessText[lang]||accessText.uz;
-        const owner=verifiedGroup.role==="owner";
+        const owner=canManageGroup();
         const roles = groupLabels[lang] || groupLabels.uz;
         const panel = node("section", "", "panel");
         panel.id = "oila-admin-panel";
@@ -1393,18 +1406,34 @@
     };
 
     const TEST_PHONE = /^\+99800000000[0-9]$/;
+    const PRODUCTION_PHONE = /^\+[1-9][0-9]{7,14}$/;
+    const validPhone = value => typeof value === "string" && (isProductionGroup() ? PRODUCTION_PHONE : TEST_PHONE).test(value);
+    function activeProfileLabels() {
+        const labels = (profileText[document.documentElement.lang] || profileText.uz).slice();
+        if (isProductionGroup()) [labels[0], labels[3], labels[7]] = liveLabels().slice(0,3);
+        return labels;
+    }
+    function activePhoneLabels() {
+        const labels = (phoneText[document.documentElement.lang] || phoneText.uz).slice();
+        if (isProductionGroup()) [labels[1],labels[2]] = liveLabels().slice(3,5);
+        return labels;
+    }
 
     function checkedPhoneInput(value) {
         if (typeof value !== "string" || value.length > 40) return { error: true };
         const trimmed = value.trim();
         if (!trimmed) return { value: null };
         if (!/^[+0-9 ()-]+$/.test(trimmed)) return { error: true };
-        const normalized = trimmed.replace(/[ ()-]/g, "");
-        return TEST_PHONE.test(normalized) ? { value: normalized } : { error: true };
+        let normalized = trimmed.replace(/[ ()-]/g, "");
+        if (isProductionGroup()) {
+            if (/^[0-9]{9}$/.test(normalized)) normalized = "+998" + normalized;
+            else if (/^998[0-9]{9}$/.test(normalized)) normalized = "+" + normalized;
+        }
+        return validPhone(normalized) ? { value: normalized } : { error: true };
     }
 
     function validLoadedPhone(value) {
-        return value === null || (typeof value === "string" && TEST_PHONE.test(value));
+        return value === null || validPhone(value);
     }
 
     const selfForms = new WeakMap();
@@ -2313,7 +2342,7 @@
         };
         const saveButton = form.querySelector('button[type="submit"]');
         if (!saveButton || Object.values(fields).some(input => !input)) return null;
-        const labels = profileText[document.documentElement.lang] || profileText.uz;
+        const labels = activeProfileLabels();
         const hint = node("p", labels[0]);
         hint.setAttribute("data-no-translate", "");
         Object.assign(hint.style, {
@@ -2337,14 +2366,14 @@
             photoLabel.setAttribute("data-no-translate", "");
         }
         const phone = form.querySelector('input[type="tel"]');
-        const phoneLabels = phoneText[document.documentElement.lang] || phoneText.uz;
-        let phoneStatus = null, savedVisible = true;
+        const phoneLabels = activePhoneLabels();
+        let phoneStatus = null, savedVisible = !isProductionGroup();
         const toggle = node("input");
         toggle.type = "checkbox";
         toggle.id = "oila-show-phone";
         toggle.setAttribute("role","switch");
         toggle.disabled = true;
-        toggle.checked = true;
+        toggle.checked = savedVisible;
         if (phone) {
             const label = phone.previousElementSibling;
             const help = phone.nextElementSibling;
@@ -2538,9 +2567,8 @@
                 message(8, "error");
                 return;
             }
-            const testName = /^(?:sinov|test|синов|тест)/iu;
-            if (!testName.test(person.surname) || !testName.test(person.first_name) ||
-                (person.patronymic && !testName.test(person.patronymic))) {
+            if (!relativeTestName(person.surname) || !relativeTestName(person.first_name) ||
+                (person.patronymic && !relativeTestName(person.patronymic))) {
                 message(7, "error");
                 return;
             }
@@ -2641,7 +2669,18 @@
         disable(true);
 
         return { sync() {
-            if (state !== 2 || !verifiedGroup) {
+            const trusted = state === 2 && !!verifiedGroup;
+            if (hint.hidden === trusted) hint.hidden = !trusted;
+            if (trusted && !attempted) {
+                labels.splice(0, labels.length, ...activeProfileLabels());
+                phoneLabels.splice(0, phoneLabels.length, ...activePhoneLabels());
+                if(hint.textContent !== labels[0]) hint.textContent = labels[0];
+                const help = document.getElementById("oila-private-phone-help");
+                if (help && help.textContent !== phoneLabels[1]) help.textContent = phoneLabels[1];
+                savedVisible = !isProductionGroup();
+                toggle.checked = savedVisible;
+            }
+            if (!trusted) {
                 disable(true);
                 message(state === 1 ? 1 : 2);
                 return;
@@ -2698,7 +2737,9 @@
     const UUID_RELATIVE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
     function relativeLabels() {
-        return relativeText[document.documentElement.lang] || relativeText.uz;
+        const labels = relativeText[document.documentElement.lang] || relativeText.uz;
+        return {...labels, get test_name(){return isProductionGroup() ? liveLabels()[2] : labels.test_name;}};
+
     }
 
     function relTranslate(uz) {
@@ -2749,8 +2790,10 @@
 
     function relativeTestName(value, optional = false) {
         if (optional && value === null) return true;
-        return typeof value === "string" && /^(?:sinov|test|синов|тест)/iu.test(value) &&
-            value.length <= 100 && /^[\p{L}\p{M}][\p{L}\p{M} .’‘ʻʼ'\-]*$/u.test(value);
+        if (typeof value !== "string" || value.length > 160) return false;
+        const name = isProductionGroup() ? value.normalize("NFC").trim().replace(/ +/g, " ") : value;
+        return (isProductionGroup() || /^(?:sinov|test|синов|тест)/iu.test(name)) &&
+            name.length <= 100 && /^[\p{L}\p{M}][\p{L}\p{M} .’‘ʻʼ'\-]*$/u.test(name);
     }
 
     function relativeEntryValid(row, scope) {
@@ -2968,7 +3011,7 @@
         return cropped;
     }
 
-    const photoLabels=()=>profileText[document.documentElement.lang] || profileText.uz;
+    const photoLabels=activeProfileLabels;
     async function sendKinPhoto(id,photo){
         const saved=await profileRequest("/api/relatives/photo/save",{person_id:id,photo});
         if(saved.has_photo!==true)throw Error("unconfirmed");
@@ -3059,6 +3102,8 @@
         }
         function sync() {
             const trusted = state === 2 && !!verifiedGroup;
+            if (hint.hidden === trusted) hint.hidden = !trusted;
+            if (trusted && hint.textContent!==photoLabels()[0]) hint.textContent=photoLabels()[0];
             disable(!trusted || busy || finished);
             if (!trusted) {
                 authWaiting = true;
@@ -3290,7 +3335,7 @@
                     img.src=data.photo;
                 } else avatar.after(node("p",words[2]));
             }
-            if(r.linked===true && r.status==="alive" && typeof r.phone==="string" && TEST_PHONE.test(r.phone)){
+            if(r.linked===true && r.status==="alive" && validPhone(r.phone)){
                 const call=phoneLink(r.phone);
                 const number=node("span",call.textContent.replace(/^📞\s*/u,""));
                 Object.assign(number.style,{whiteSpace:"nowrap",fontSize:"clamp(16px,5vw,20px)",
@@ -3319,6 +3364,7 @@
                 const edit=makeButton(editLabel[0],()=>editForm(r,data.photo));
                 Object.assign(edit.style,{width:"100%",marginTop:"12px",fontSize:"18px",minHeight:"50px"});
                 body.append(edit);
+                if (!isProductionGroup()) {
                 const t=trashLabels();
                 const ask=makeButton(t[1],async()=>{
                     if(saving||!active())return;
@@ -3336,9 +3382,11 @@
                 },false);
                 Object.assign(ask.style,{width:"100%",marginTop:"12px",color:"#9a3727",background:"#fff1eb"});
                 body.append(entry.removalRequested?node("p",t[2]):ask);
+                }
             }
         }
-        const editLabel=editWords[document.documentElement.lang] || editWords.uz;
+        const editLabel=(editWords[document.documentElement.lang] || editWords.uz).slice();
+        if(isProductionGroup())editLabel[4]=relativeLabels().invalid;
         let saving=false, editing=false, updatePreview=null;
         dialog.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
         function editForm(r,oldPhoto){
@@ -3540,7 +3588,7 @@
                 open.append(info,arrow);
                 card.append(open);
                 if (r.linked === true && r.status === "alive" && typeof r.phone === "string" &&
-                    TEST_PHONE.test(r.phone)) card.append(phoneLink(r.phone));
+                    validPhone(r.phone)) card.append(phoneLink(r.phone));
                 if (r.status === "deceased") {
                     const death = node("p", "🕯 " + (r.death_date ?
                         relTranslate("Vafot etgan sana") + ": " + dateLabel(r.death_date) :
@@ -3702,7 +3750,7 @@
         const inputs=[];
         function showSearch(){
             inputs.length=0;
-            area.append(node("p",t[1]));
+            area.append(node("p",isProductionGroup()?liveLabels()[5]:t[1]));
             for(const [i,name] of ["Familiya","Ism","Tuğilgan sana"].entries()){
                 const label=node("label",relTranslate(name));
                 const field=node("input");
@@ -3712,7 +3760,7 @@
                 inputs.push(field);label.append(field);area.append(label);
             }
             area.append(button(t[2],search));
-            if(verifiedGroup?.role!=="owner")area.append(button(rec[0],recover,false));
+            if(!isProductionGroup() && verifiedGroup?.role!=="owner")area.append(button(rec[0],recover,false));
         }
         async function recover(){
             const [surname,first_name,birth_date]=inputs.map(x=>x.value.trim().normalize("NFC"));
@@ -3884,8 +3932,11 @@
             state = data.authenticated === true ? 2 : 3;
             if (state === 2) {
                 if (typeof data.group?.name === "string" && data.group.name &&
-                    ["owner", "admin", "member"].includes(data.group.role)) {
-                    verifiedGroup = { name: data.group.name, role: data.group.role };
+                    ["owner", "admin", "member"].includes(data.group.role) &&
+                    ["test", "production"].includes(data.group.mode) &&
+                    typeof data.group.canManage === "boolean") {
+                    verifiedGroup = { name: data.group.name, role: data.group.role,
+                        mode: data.group.mode, canManage: data.group.canManage };
                     warmKinPage("family");
                 } else if (data.group_error) {
                     groupError = data.group_error;
