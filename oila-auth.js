@@ -27,6 +27,8 @@
     const backgrounds = ["#e1edf5", "#e1efff", "#e3f5ed", "#fff0dd", "#fff0dd"];
     let state = 1;
     let verifiedGroup = null;
+    // Set from the signed Telegram API response, never from browser user data.
+    let verifiedCreator = false;
     const isProductionGroup = () => verifiedGroup?.mode === "production";
     const canManageGroup = () => verifiedGroup?.canManage === true;
     // Production labels are selected only after the server verifies group mode.
@@ -1232,6 +1234,114 @@
             finally{busy=false;more.disabled=false;}
         }
         box.addEventListener("toggle",()=>{if(box.open)load(null);else list.replaceChildren();});
+    }
+
+    const creatorText = {
+        uz:["Yaratuvçi paneli","Barça haqiqiy guruhlar böyiça. Sinov guruhlari alohida.","Yangilaş","Yuklanmoqda…","Yangilandi","Statistikani yuklab bölmadi. Qayta urinib köring.","Haqiqiy guruhlar","Ulangan akkauntlar","Anketalar","Yuborilgan tabriklar","Faol guruhlar (bazada)","Tuğilgan kun tabriklari yoqilgan","Bayram tabriklari yoqilgan","Xatoliklar / noaniq yuborişlar","Sinov guruhlari","Server ulangan","Kiriş rad etildi. Ilovani qayta oçing."],
+        ru:["Кабинет создателя","Все настоящие группы. Тестовые группы учтены отдельно.","Обновить","Загрузка…","Обновлено","Не удалось загрузить статистику. Попробуйте снова.","Настоящие группы","Подключённые аккаунты","Анкеты","Отправлено поздравлений","Активные группы (в базе)","Дни рождения включены","Праздники включены","Ошибки / неопределённые отправки","Тестовые группы","Сервер подключён","Доступ запрещён. Откройте приложение заново."],
+        en:["Creator dashboard","All real groups. Test groups are counted separately.","Refresh","Loading…","Updated","Could not load stats. Try again.","Real groups","Connected accounts","Profiles","Greetings sent","Active groups (database)","Birthday greetings enabled","Holiday greetings enabled","Failed / uncertain sends","Test groups","Server connected","Access denied. Reopen the app."],
+        tr:["Kurucu paneli","Tüm gerçek gruplar. Test grupları ayrı sayılır.","Yenile","Yükleniyor…","Güncellendi","İstatistikler yüklenemedi. Tekrar deneyin.","Gerçek gruplar","Bağlı hesaplar","Profiller","Gönderilen tebrikler","Etkin gruplar (veritabanı)","Doğum günü tebrikleri etkin","Bayram tebrikleri etkin","Başarısız / belirsiz gönderimler","Test grupları","Sunucu bağlı","Erişim reddedildi. Uygulamayı tekrar açın."],
+        kk:["Жасаушы панелі","Барлық нақты топтар. Сынақ топтары бөлек есептеледі.","Жаңарту","Жүктелуде…","Жаңартылды","Статистика жүктелмеді. Қайталап көріңіз.","Нақты топтар","Қосылған аккаунттар","Сауалнамалар","Жіберілген құттықтаулар","Белсенді топтар (базада)","Туған күн құттықтаулары қосылған","Мереке құттықтаулары қосылған","Қате / белгісіз жіберулер","Сынақ топтары","Сервер қосылған","Кіруге рұқсат жоқ. Қолданбаны қайта ашыңыз."],
+        az:["Yaradıcı paneli","Bütün həqiqi qruplar. Sınaq qrupları ayrıca sayılır.","Yenilə","Yüklənir…","Yeniləndi","Statistika yüklənmədi. Yenidən cəhd edin.","Həqiqi qruplar","Qoşulan hesablar","Anketlər","Göndərilən təbriklər","Aktiv qruplar (bazada)","Ad günü təbrikləri aktivdir","Bayram təbrikləri aktivdir","Uğursuz / naməlum göndərişlər","Sınaq qrupları","Server qoşulub","Giriş qadağandır. Tətbiqi yenidən açın."],
+        tg:["Панели созанда","Ҳамаи гурӯҳҳои воқеӣ. Гурӯҳҳои санҷишӣ алоҳида ҳисоб мешаванд.","Навсозӣ","Бор мешавад…","Навсозӣ шуд","Омор бор нашуд. Аз нав кӯшиш кунед.","Гурӯҳҳои воқеӣ","Ҳисобҳои пайвастшуда","Саволномаҳо","Табрикоти фиристодашуда","Гурӯҳҳои фаъол (дар пойгоҳ)","Табрикоти зодрӯз фаъоланд","Табрикоти ид фаъоланд","Хатоҳо / ирсоли номуайян","Гурӯҳҳои санҷишӣ","Сервер пайваст аст","Дастрасӣ рад шуд. Барномаро аз нав кушоед."]
+    };
+    const creatorKeys=["groups_total","users_total","profiles_total","greetings_sent",
+        "groups_enabled","birthdays_enabled","holidays_enabled","greetings_failed","test_groups"];
+    function checkedCreatorStats(value){
+        if(value?.ok!==true || value.version!=="creator_stats_v1" || !value.stats ||
+            typeof value.stats!=="object" || Array.isArray(value.stats))return null;
+        const out={};
+        for(const key of creatorKeys){
+            if(!Number.isSafeInteger(value.stats[key])||value.stats[key]<0)return null;
+            out[key]=value.stats[key];
+        }
+        return out;
+    }
+    function renderCreatorPanel(){
+        const settings=document.getElementById("interface-language")?.closest(".panel");
+        const old=document.getElementById("oila-creator-panel");
+        if(!settings||state!==2||verifiedCreator!==true){old?.remove();return;}
+        const lang=document.documentElement.lang||"uz";
+        if(old?.dataset.lang===lang)return;
+        old?.remove();
+        const t=creatorText[lang]||creatorText.uz;
+        const box=node("details","","panel");
+        box.id="oila-creator-panel";box.dataset.lang=lang;
+        box.setAttribute("data-no-translate","");
+        const title=node("summary","📊 "+t[0]), context=node("p",t[1]);
+        Object.assign(title.style,{cursor:"pointer",fontSize:"20px",fontWeight:"600",padding:"12px 0"});
+        Object.assign(context.style,{fontSize:"14px",lineHeight:"1.45",opacity:".85",margin:"4px 0 12px"});
+        const status=node("p"),cards=node("div"),rows=node("div"),version=node("p");
+        status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+        Object.assign(status.style,{fontSize:"14px",margin:"10px 0",overflowWrap:"anywhere"});
+        Object.assign(cards.style,{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:"10px"});
+        Object.assign(rows.style,{display:"grid",gap:"0",margin:"12px 0"});
+        Object.assign(version.style,{fontSize:"12px",lineHeight:"1.5",opacity:".8",margin:"8px 0"});
+        const num=n=>n.toLocaleString(lang==="uz"?"uz-Latn":lang);
+        let generation=0,controller=null;
+        const alive=()=>box.isConnected&&box.open&&state===2&&verifiedCreator===true;
+        const refresh=makeButton("🔄 "+t[2],()=>load(),true);
+        Object.assign(refresh.style,{width:"100%",marginTop:"8px"});
+        box.append(title,context,cards,rows,status,version,refresh);
+        const author=settings.parentElement?.querySelector(".author-panel");
+        if(author)author.before(box);else settings.after(box);
+        function draw(data){
+            cards.replaceChildren();rows.replaceChildren();
+            const tones=[["#e5effb","#2364a0"],["#e0f3e8","#267858"],["#e0f2f6","#237d91"],["#fff0dc","#946221"]];
+            for(let i=0;i<4;i++){
+                const card=node("div"),count=node("strong",num(data[creatorKeys[i]])),label=node("span",t[i+6]);
+                Object.assign(card.style,{background:tones[i][0],color:tones[i][1],padding:"14px 12px",borderRadius:"12px",display:"grid",gap:"5px",minWidth:"0",alignContent:"start"});
+                Object.assign(count.style,{fontSize:"30px",lineHeight:"1.15",overflowWrap:"anywhere",fontVariantNumeric:"tabular-nums"});
+                Object.assign(label.style,{fontSize:"14px",lineHeight:"1.35",overflowWrap:"anywhere"});
+                card.append(count,label);cards.append(card);
+            }
+            for(let i=4;i<creatorKeys.length;i++){
+                const row=node("div"),label=node("span",t[i+6]),count=node("strong",num(data[creatorKeys[i]]));
+                Object.assign(row.style,{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"10px",borderBottom:"1px solid #cbdce5",padding:"12px 0",lineHeight:"1.4",overflowWrap:"anywhere"});
+                Object.assign(count.style,{flexShrink:"0",fontVariantNumeric:"tabular-nums",color:i===7&&data[creatorKeys[i]]>0?"#a23b24":""});
+                row.append(label,count);rows.append(row);
+            }
+        }
+        async function load(){
+            if(!alive()||controller)return;
+            const id=++generation,c=new AbortController();controller=c;
+            const timer=setTimeout(()=>c.abort(),12000);
+            refresh.disabled=true;status.textContent=t[3];status.style.color="";
+            cards.replaceChildren();rows.replaceChildren();version.textContent="";
+            try{
+                const initData=window.Telegram?.WebApp?.initData;
+                if(!initData)throw Error("denied");
+                const response=await fetch(API_BASE+"/api/creator/stats",{
+                    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData}),
+                    credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal
+                });
+                if(!alive()||id!==generation)return;
+                if(response.status===401||response.status===403)throw Error("denied");
+                if(!response.ok)throw Error("unavailable");
+                const data=checkedCreatorStats(await response.json());
+                if(!alive()||id!==generation)return;
+                if(!data)throw Error("invalid_stats");
+                draw(data);
+                const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
+                status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
+                version.textContent=t[15]+" · UI v38 · API creator_stats_v1";
+            }catch(e){
+                if(alive()&&id===generation){
+                    cards.replaceChildren();rows.replaceChildren();version.textContent="";
+                    status.textContent=e.message==="denied"?t[16]:t[5];status.style.color="#a23b24";
+                }
+            }finally{
+                clearTimeout(timer);
+                if(id===generation){controller=null;refresh.disabled=false;}
+            }
+        }
+        box.addEventListener("toggle",()=>{
+            if(box.open){load();}
+            else{
+                generation++;controller?.abort();controller=null;refresh.disabled=false;
+                cards.replaceChildren();rows.replaceChildren();status.textContent="";version.textContent="";
+            }
+        });
     }
 
     function renderAdminPanel() {
@@ -3886,6 +3996,7 @@
         renderCalendar();
         renderTree();
         renderAdminPanel();
+        renderCreatorPanel();
         renderTrash();
         renderBirthdayAdmin();
         renderHolidayAdmin();
@@ -3897,6 +4008,7 @@
     async function verify() {
         forgetKinPages();
         verifiedGroup = null;
+        verifiedCreator = false;
         groupError = null;
         const initData = window.Telegram?.WebApp?.initData;
         if (typeof initData !== "string" || !initData) {
@@ -3931,6 +4043,7 @@
             const data = await response.json();
             state = data.authenticated === true ? 2 : 3;
             if (state === 2) {
+                verifiedCreator = data.isAppCreator === true;
                 if (typeof data.group?.name === "string" && data.group.name &&
                     ["owner", "admin", "member"].includes(data.group.role) &&
                     ["test", "production"].includes(data.group.mode) &&
