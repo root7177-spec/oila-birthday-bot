@@ -1324,7 +1324,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v39 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v40 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -4021,6 +4021,24 @@
         return [];
     }
     function kinKindValid(k){return typeof k==="string"&&(kinChoices.includes(k)&&k!=="custom"||k.startsWith("custom:")&&normalizedRelation("custom",k.slice(7))===k);}
+    // Explain the age rule without exposing the other person's full birth date.
+    const kinAgeText={
+        uz:["Bu inson sizdan katta bölişi kerak.","Bu inson sizdan kiçik bölmasligi kerak.","Bu inson sizdan kiçik bölişi kerak.","Bu inson sizdan katta bölmasligi kerak."],
+        ru:["Этот человек должен быть старше вас.","Этот человек не должен быть младше вас.","Этот человек должен быть младше вас.","Этот человек не должен быть старше вас."],
+        en:["This person must be older than you.","This person must not be younger than you.","This person must be younger than you.","This person must not be older than you."],
+        tr:["Bu kişi sizden büyük olmalı.","Bu kişi sizden küçük olmamalı.","Bu kişi sizden küçük olmalı.","Bu kişi sizden büyük olmamalı."],
+        kk:["Бұл адам сізден үлкен болуы керек.","Бұл адам сізден кіші болмауы керек.","Бұл адам сізден кіші болуы керек.","Бұл адам сізден үлкен болмауы керек."],
+        az:["Bu şəxs sizdən böyük olmalıdır.","Bu şəxs sizdən kiçik olmamalıdır.","Bu şəxs sizdən kiçik olmalıdır.","Bu şəxs sizdən böyük olmamalıdır."],
+        tg:["Ин шахс бояд аз шумо калонтар бошад.","Ин шахс набояд аз шумо хурдтар бошад.","Ин шахс бояд аз шумо хурдтар бошад.","Ин шахс набояд аз шумо калонтар бошад."]
+    };
+    function kinAgeMessage(kind,lang){
+        const texts=kinAgeText[lang]||kinAgeText.uz;
+        if(["father","mother","grandfather","grandmother"].includes(kind))return texts[0];
+        if(["older_brother","older_sister"].includes(kind))return texts[1];
+        if(["son","daughter","grandson","granddaughter"].includes(kind))return texts[2];
+        if(["younger_brother","younger_sister"].includes(kind))return texts[3];
+        return null;
+    }
     function renderKinshipPanel(){
         const main=document.getElementById("content");
         if(!main)return;
@@ -4060,17 +4078,20 @@
             return el;
         }
         function relationInput(parent,options,label,submitLabel,submit){
-            const select=node("select"),lab=node("label",label),other=node("input");
+            const select=node("select"),lab=node("label",label),other=node("input"),notice=node("p");
+            notice.setAttribute("role","alert");notice.hidden=true;
+            Object.assign(notice.style,{color:"#9a3428",fontWeight:"600",margin:"6px 0",fontSize:"15px"});
             select.setAttribute("aria-label",label);other.setAttribute("aria-label",t[26]);other.placeholder=t[26];other.maxLength=146;other.hidden=true;
             for(const [value,labelText] of [["",t[28]],...options.map(k=>[k,kinLabel(k,t)])]){
                 const o=node("option",labelText);o.value=value;select.append(o);
             }
             const go=btn(submitLabel,()=>{const k=select.value==="custom"?normalizedRelation("custom",other.value):select.value;
-                if(!kinKindValid(k)){msg(t[22],true);return;}submit(k);});
-            function update(){other.hidden=select.value!=="custom";go.disabled=!select.value||select.value==="custom"&&!normalizedRelation("custom",other.value);}
+                if(!kinKindValid(k)){notice.textContent=t[22];notice.hidden=false;return;}
+                notice.hidden=true;submit(k,notice);});
+            function update(){notice.hidden=true;other.hidden=select.value!=="custom";go.disabled=!select.value||select.value==="custom"&&!normalizedRelation("custom",other.value);}
             select.addEventListener("change",update);other.addEventListener("input",update);
             if(options.length===1)select.value=options[0];
-            update();lab.append(select);parent.append(lab,other,go);
+            update();lab.append(select);parent.append(lab,other,go,notice);
         }
         function draw(){
             if(!ready())return;
@@ -4091,7 +4112,7 @@
                         if(selected===r.id){
                             const options=kinChoices.filter(k=>!(MALE_TYPES.has(k)||["grandson","son_in_law"].includes(k))||r.gender==="male")
                                 .filter(k=>!(FEMALE_TYPES.has(k)||["granddaughter","daughter_in_law"].includes(k))||r.gender==="female");
-                            relationInput(el,options,t[5],t[6],kind=>write("submit",{targetId:r.id,kind}));
+                            relationInput(el,options,t[5],t[6],(kind,notice)=>write("submit",{targetId:r.id,kind},notice));
                             el.append(btn(t[13],()=>{selected=null;list();},false));
                         }else el.append(btn(t[28],()=>{selected=r.id;list();},false));
                         result.append(el);
@@ -4108,7 +4129,7 @@
                         if(r.type==="family_friend"||r.type.startsWith("custom:"))el.append(node("p",t[35]));
                     }else if(r.incoming){
                         el.append(node("p","📩 "+t[7]),node("p",t[8]+": "+kinLabel(r.type,t)));
-                        relationInput(el,kinReverse(r.type,r.gender),t[9],t[10],reverse=>write("accept",{requestId:r.id,reverse}));
+                        relationInput(el,kinReverse(r.type,r.gender),t[9],t[10],(reverse,notice)=>write("accept",{requestId:r.id,reverse},notice));
                         el.append(btn(t[11],()=>{if(window.confirm(t[36]))write("reject",{requestId:r.id});},false));
                     }else{
                         el.append(node("p",kinLabel(r.type,t)),node("p","⏳ "+t[12]));
@@ -4119,10 +4140,11 @@
             }
             if(cursor)area.append(btn(t[24],()=>load(true),false));
         }
-        function error(e){
+        function errorText(e,kind){
             const m={self_profile_required:20,invalid_relationship:22,already_linked_or_pending:23};
-            msg(t[m[e?.message]??21],true);
+            return (e?.message==="invalid_relationship"&&kinAgeMessage(kind,lang))||t[m[e?.message]??21];
         }
+        function error(e){msg(errorText(e),true);}
         async function load(append=false,success=null){
             if(!ready()||busy||append&&!cursor)return;
             const id=++version,oldCursor=append?cursor:null,requested=tab;
@@ -4140,10 +4162,12 @@
             }catch(e){if(ready()&&id===version){failed=true;error(e);if(success)msg(success+" "+status.textContent,true);}}
             finally{if(id===version){busy=false;if(ready())draw();}}
         }
-        async function write(action,payload){
+        async function write(action,payload,notice=null){
             if(!ready()||busy)return;
             const id=++version;
-            busy=true;controls();for(const c of area.querySelectorAll("button,input,select"))c.disabled=true;
+            busy=true;controls();
+            const disabledBefore=Array.from(area.querySelectorAll("button,input,select"),c=>[c,c.disabled]);
+            for(const [c] of disabledBefore)c.disabled=true;
             msg(t[16]);
             try{
                 const r=await profileRequest("/api/kinship",{action,...payload});
@@ -4151,7 +4175,12 @@
                 if(r.status!==({submit:"pending",accept:"accepted",reject:"rejected",cancel:"cancelled"}[action])||!UUID_RELATIVE.test(r.id))throw Error("invalid_response");
                 forgetKinPages();tab=action==="accept"?"connections":"requests";searchValue="";selected=null;
                 busy=false;await load(false,t[action==="submit"?17:action==="accept"?18:19]);
-            }catch(e){if(ready()&&id===version){error(e);busy=false;draw();}}
+            }catch(e){if(ready()&&id===version){
+                const message=errorText(e,payload.kind||payload.reverse);
+                if(notice&&notice.isConnected){msg("");notice.textContent=message;notice.hidden=false;}
+                else msg(message,true);
+                busy=false;for(const [c,wasDisabled] of disabledBefore)c.disabled=wasDisabled;
+            }}
             finally{if(id===version){busy=false;if(ready())controls();}}
         }
         box.addEventListener("toggle",()=>{
