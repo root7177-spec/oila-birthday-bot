@@ -1324,7 +1324,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v38 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v39 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -3985,6 +3985,181 @@
         ui.sync();
     }
 
+    // Links between two existing registered profiles. No background polling.
+    const kinPanelText={
+        uz:"🔗 Qarindoşlik boğlanişlari|Yangi boğlaniş|Sörovlar|Tasdiqlangan|Guruhdagi a’zoni tanlang. Yangi anketa yaratilmaydi.|Bu inson sizga kim böladi?|Sörov yuboriş|Sizga sörov yubordi|Sörovda siz|Siz uni kim deb bilasiz?|Tasdiqlaş|Rad etiş|Javob kutilyapti|Bekor qiliş|Hozirça yozuvlar yöq.|Yangilaş|Yuklanmoqda…|Sörov yuborildi.|Boğlaniş tasdiqlandi.|Sörov yopildi.|Avval Men bölimida anketangizni saqlang.|Amal tasdiqlanmadi. Yangilang va qayta tekşiring.|Qarindoşlik turi yoki yosh mos emas.|Boğlaniş yoki sörov mavjud. Yangilang.|Yana|Boşqa|Qarindoşlik nomini yozing|Röyxatdagi ismni qidiring|Tanlang|Oila dösti|Nabira (öğil)|Nabira (qiz)|Kuyov|Kelin|Siz unga|Bu boğlaniş daraxtga qöşilmaydi, faqat röyxatda körinadi.|Tasdiqlaysizmi?",
+        ru:"🔗 Родственные связи|Новая связь|Запросы|Подтверждённые|Выберите участника группы. Новая анкета не создаётся.|Кем вам приходится этот человек?|Отправить запрос|Входящий запрос|Указал вас как|Кем вам приходится отправитель?|Подтвердить|Отклонить|Ожидает подтверждения|Отменить|Пока нет записей.|Обновить|Загрузка…|Запрос отправлен.|Связь подтверждена.|Запрос закрыт.|Сначала сохраните свою анкету в разделе «Я».|Результат не подтверждён. Обновите список и проверьте.|Вид родства, пол или возраст не совпадают.|Связь или запрос уже существует. Обновите список.|Ещё|Другое|Укажите название связи|Поиск по загруженным именам|Выберите|Друг семьи|Внук|Внучка|Зять|Невестка|Вы для него/неё|Эта связь видна в списке, но не образует ветвь дерева.|Подтвердить действие?",
+        en:"🔗 Family connections|New link|Requests|Confirmed|Select a group member. No new profile is created.|How is this person related to you?|Send request|Incoming request|Listed you as|How is the sender related to you?|Confirm|Decline|Awaiting confirmation|Cancel request|No records yet.|Refresh|Loading…|Request sent.|Connection confirmed.|Request closed.|Save your profile in Me first.|Result unconfirmed. Refresh and check.|Relationship, gender or age does not match.|A link or request already exists. Refresh.|More|Other|Enter relationship|Search loaded names|Choose|Family friend|Grandson|Granddaughter|Son-in-law|Daughter-in-law|You are their|This link appears in the list but does not create a tree branch.|Confirm this action?",
+        tr:"🔗 Akrabalık bağlantıları|Yeni bağlantı|İstekler|Onaylananlar|Grup üyesini seçin. Yeni profil oluşturulmaz.|Bu kişi sizin neyiniz?|İstek gönder|Gelen istek|Sizi şöyle belirtti|Gönderen sizin neyiniz?|Onayla|Reddet|Onay bekleniyor|İptal et|Henüz kayıt yok.|Yenile|Yükleniyor…|İstek gönderildi.|Bağlantı onaylandı.|İstek kapatıldı.|Önce Ben bölümünde profilinizi kaydedin.|Sonuç doğrulanmadı. Yenileyip kontrol edin.|Akrabalık, cinsiyet veya yaş uyuşmuyor.|Bağlantı veya istek var. Yenileyin.|Daha fazla|Diğer|Akrabalık adını yazın|Yüklenen adlarda ara|Seçin|Aile dostu|Erkek torun|Kız torun|Damat|Gelin|Siz onun|Bu bağlantı listede görünür, ağaçta dal oluşturmaz.|İşlemi onaylıyor musunuz?",
+        kk:"🔗 Туыстық байланыстар|Жаңа байланыс|Сұраулар|Расталған|Топ мүшесін таңдаңыз. Жаңа сауалнама жасалмайды.|Бұл адам сізге кім болады?|Сұрау жіберу|Кіріс сұрау|Сізді былай көрсетті|Жіберуші сізге кім болады?|Растау|Қабылдамау|Растауды күтуде|Болдырмау|Әзірге жазба жоқ.|Жаңарту|Жүктелуде…|Сұрау жіберілді.|Байланыс расталды.|Сұрау жабылды.|Алдымен «Мен» бөлімінде сауалнаманы сақтаңыз.|Нәтиже расталмады. Жаңартып тексеріңіз.|Туыстық, жыныс немесе жас сәйкес емес.|Байланыс не сұрау бар. Жаңартыңыз.|Тағы|Басқа|Байланыс атауын жазыңыз|Жүктелген аттарды іздеу|Таңдаңыз|Отбасы досы|Немере ұл|Немере қыз|Күйеу бала|Келін|Сіз оған|Бұл байланыс тізімде көрінеді, ағашта тармақ жасамайды.|Әрекетті растайсыз ба?",
+        az:"🔗 Qohumluq əlaqələri|Yeni əlaqə|Sorğular|Təsdiqlənənlər|Qrup üzvünü seçin. Yeni anket yaradılmır.|Bu şəxs sizə kimdir?|Sorğu göndər|Gələn sorğu|Sizi belə qeyd edib|Göndərən sizə kimdir?|Təsdiqlə|Rədd et|Təsdiq gözlənilir|Ləğv et|Hələ qeyd yoxdur.|Yenilə|Yüklənir…|Sorğu göndərildi.|Əlaqə təsdiqləndi.|Sorğu bağlandı.|Əvvəl Mən bölməsində anketi saxlayın.|Nəticə təsdiqlənmədi. Yeniləyib yoxlayın.|Qohumluq, cins və ya yaş uyğun deyil.|Əlaqə və ya sorğu mövcuddur. Yeniləyin.|Daha çox|Digər|Əlaqənin adını yazın|Yüklənmiş adları axtar|Seçin|Ailə dostu|Oğlan nəvə|Qız nəvə|Kürəkən|Gəlin|Siz ona|Bu əlaqə siyahıda görünür, ağacda budaq yaratmır.|Əməliyyatı təsdiqləyirsiniz?",
+        tg:"🔗 Робитаҳои хешутаборӣ|Робитаи нав|Дархостҳо|Тасдиқшуда|Узви гурӯҳро интихоб кунед. Саволномаи нав сохта намешавад.|Ин шахс ба шумо кӣ мешавад?|Фиристодани дархост|Дархости воридшуда|Шуморо чунин нишон дод|Фиристанда ба шумо кӣ мешавад?|Тасдиқ|Рад кардан|Дар интизори тасдиқ|Бекор кардан|Ҳоло сабт нест.|Нав кардан|Бор мешавад…|Дархост фиристода шуд.|Робита тасдиқ шуд.|Дархост баста шуд.|Аввал саволномаро дар бахши Ман сабт кунед.|Натиҷа тасдиқ нашуд. Нав карда санҷед.|Хешутаборӣ, ҷинс ё синну сол мувофиқ нест.|Робита ё дархост мавҷуд аст. Нав кунед.|Бештар|Дигар|Номи робитаро нависед|Ҷустуҷӯи номҳои боршуда|Интихоб кунед|Дӯсти оила|Набераи писар|Набераи духтар|Домод|Келин|Шумо ба ӯ|Ин робита дар рӯйхат аст, аммо шохаи дарахт намесозад.|Амалро тасдиқ мекунед?"
+    };
+    const kinExtra=["family_friend","grandson","granddaughter","son_in_law","daughter_in_law"];
+    const kinChoices=[...Object.keys(RELATIVE_NAMES).filter(k=>k!=="sister_spouse"),...kinExtra,"custom"];
+    function kinLabel(k,t){
+        if(k==="custom")return t[25];
+        if(k.startsWith("custom:"))return k.slice(7);
+        const i=kinExtra.indexOf(k);
+        return i<0?relationLabel(k):t[29+i];
+    }
+    function kinReverse(k,g){
+        const male=g==="male", pair=(a,b)=>[male?a:b];
+        if(["father","mother"].includes(k))return pair("son","daughter");
+        if(["son","daughter"].includes(k))return pair("father","mother");
+        if(["older_brother","older_sister"].includes(k))return pair("younger_brother","younger_sister");
+        if(["younger_brother","younger_sister"].includes(k))return pair("older_brother","older_sister");
+        if(["husband","wife"].includes(k))return pair("husband","wife");
+        if(["grandfather","grandmother"].includes(k))return pair("grandson","granddaughter");
+        if(["grandson","granddaughter"].includes(k))return pair("grandfather","grandmother");
+        if(["paternal_uncle","paternal_aunt","maternal_uncle","maternal_aunt"].includes(k))return ["niece_nephew"];
+        if(k==="niece_nephew")return male?["paternal_uncle","maternal_uncle"]:["paternal_aunt","maternal_aunt"];
+        if(["father_in_law","mother_in_law"].includes(k))return pair("son_in_law","daughter_in_law");
+        if(["son_in_law","daughter_in_law"].includes(k))return pair("father_in_law","mother_in_law");
+        if(k==="cousin"||k==="family_friend")return [k];
+        if(k.startsWith("custom:"))return ["custom"];
+        return [];
+    }
+    function kinKindValid(k){return typeof k==="string"&&(kinChoices.includes(k)&&k!=="custom"||k.startsWith("custom:")&&normalizedRelation("custom",k.slice(7))===k);}
+    function renderKinshipPanel(){
+        const main=document.getElementById("content");
+        if(!main)return;
+        const previous=main.querySelector("#oila-kinship-panel");
+        const group=verifiedGroup;
+        const own=main.querySelector('button[data-page="requests"]')?.closest(".panel");
+        const rel=main.querySelector('button[data-page="add-family"],button[data-page="add-relative"]')?.closest(".panel");
+        const anchor=own||rel;
+        if(state!==2||!group?.kinshipEnabled||!anchor){previous?.remove();return;}
+        const lang=document.documentElement.lang||"uz";
+        if(previous?.dataset.lang===lang&&previous._kinGroup===group)return;
+        previous?.remove();
+        const t=(kinPanelText[lang]||kinPanelText.uz).split("|");
+        const box=node("details","","panel");box.id="oila-kinship-panel";box.dataset.lang=lang;box._kinGroup=group;
+        box.setAttribute("data-no-translate","");
+        const title=node("summary",t[0]),tabs=node("div"),area=node("div"),status=node("p");
+        Object.assign(title.style,{fontSize:"20px",fontWeight:"600",cursor:"pointer",padding:"9px 0"});
+        Object.assign(tabs.style,{display:"grid",gap:"6px",margin:"10px 0"});
+        status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+        const btn=(label,fn,primary=true)=>{const b=makeButton(label,fn,primary);Object.assign(b.style,{width:"100%",margin:"4px 0",fontSize:"16px"});return b;};
+        const actions=["candidates","requests","connections"];
+        let tab=own?"requests":"candidates",busy=false,version=0,rows=[],cursor=null,searchValue="",selected=null,failed=false;
+        const ready=()=>box.isConnected&&box.open&&state===2&&verifiedGroup===group&&group.kinshipEnabled;
+        const msg=(s,error=false)=>{status.textContent=s;status.style.color=error?"#9a3428":"#235c46";};
+        const tabButtons=actions.map((a,i)=>btn(t[i+1],()=>{if(!busy){tab=a;searchValue="";selected=null;load(false);}},false));
+        tabs.append(...tabButtons);
+        const refresh=btn("🔄 "+t[15],()=>load(false),false);
+        box.append(title,tabs,status,area,refresh);anchor.before(box);
+        function controls(){
+            tabButtons.forEach((b,i)=>{b.disabled=busy;b.style.background=actions[i]===tab?"#2776ad":"";b.style.color=actions[i]===tab?"#fff":"";b.setAttribute("aria-pressed",String(actions[i]===tab));});
+            refresh.disabled=busy;
+        }
+        function card(r){
+            const el=node("div");
+            Object.assign(el.style,{padding:"12px",margin:"8px 0",borderRadius:"12px",background:"#e9f3f8",color:"#193650",overflowWrap:"anywhere"});
+            el.append(node("strong",r.name),node("p",String(r.year)));
+            return el;
+        }
+        function relationInput(parent,options,label,submitLabel,submit){
+            const select=node("select"),lab=node("label",label),other=node("input");
+            select.setAttribute("aria-label",label);other.setAttribute("aria-label",t[26]);other.placeholder=t[26];other.maxLength=146;other.hidden=true;
+            for(const [value,labelText] of [["",t[28]],...options.map(k=>[k,kinLabel(k,t)])]){
+                const o=node("option",labelText);o.value=value;select.append(o);
+            }
+            const go=btn(submitLabel,()=>{const k=select.value==="custom"?normalizedRelation("custom",other.value):select.value;
+                if(!kinKindValid(k)){msg(t[22],true);return;}submit(k);});
+            function update(){other.hidden=select.value!=="custom";go.disabled=!select.value||select.value==="custom"&&!normalizedRelation("custom",other.value);}
+            select.addEventListener("change",update);other.addEventListener("input",update);
+            if(options.length===1)select.value=options[0];
+            update();lab.append(select);parent.append(lab,other,go);
+        }
+        function draw(){
+            if(!ready())return;
+            controls();area.replaceChildren();
+            if(failed&&!rows.length)return;
+            if(tab==="candidates"){
+                area.append(node("p",t[4]));
+                const search=node("input");search.type="search";search.placeholder=t[27];search.setAttribute("aria-label",t[27]);search.value=searchValue;
+                const result=node("div");
+                area.append(search,result);
+                const list=()=>{
+                    result.replaceChildren();
+                    const needle=searchValue.normalize("NFC").toLocaleLowerCase().trim();
+                    const matches=rows.filter(r=>r.name.normalize("NFC").toLocaleLowerCase().includes(needle));
+                    if(!matches.length)result.append(node("p",t[14]));
+                    for(const r of matches){
+                        const el=card(r);
+                        if(selected===r.id){
+                            const options=kinChoices.filter(k=>!(MALE_TYPES.has(k)||["grandson","son_in_law"].includes(k))||r.gender==="male")
+                                .filter(k=>!(FEMALE_TYPES.has(k)||["granddaughter","daughter_in_law"].includes(k))||r.gender==="female");
+                            relationInput(el,options,t[5],t[6],kind=>write("submit",{targetId:r.id,kind}));
+                            el.append(btn(t[13],()=>{selected=null;list();},false));
+                        }else el.append(btn(t[28],()=>{selected=r.id;list();},false));
+                        result.append(el);
+                    }
+                };
+                search.addEventListener("input",()=>{searchValue=search.value;list();});list();
+            }else{
+                if(!rows.length)area.append(node("p",t[14]));
+                for(const r of rows){
+                    const el=card(r);
+                    if(tab==="connections"){
+                        el.append(node("p",kinLabel(r.type,t)));
+                        if(r.reverse)el.append(node("p",t[34]+": "+kinLabel(r.reverse,t)));
+                        if(r.type==="family_friend"||r.type.startsWith("custom:"))el.append(node("p",t[35]));
+                    }else if(r.incoming){
+                        el.append(node("p","📩 "+t[7]),node("p",t[8]+": "+kinLabel(r.type,t)));
+                        relationInput(el,kinReverse(r.type,r.gender),t[9],t[10],reverse=>write("accept",{requestId:r.id,reverse}));
+                        el.append(btn(t[11],()=>{if(window.confirm(t[36]))write("reject",{requestId:r.id});},false));
+                    }else{
+                        el.append(node("p",kinLabel(r.type,t)),node("p","⏳ "+t[12]));
+                        el.append(btn(t[13],()=>{if(window.confirm(t[36]))write("cancel",{requestId:r.id});},false));
+                    }
+                    area.append(el);
+                }
+            }
+            if(cursor)area.append(btn(t[24],()=>load(true),false));
+        }
+        function error(e){
+            const m={self_profile_required:20,invalid_relationship:22,already_linked_or_pending:23};
+            msg(t[m[e?.message]??21],true);
+        }
+        async function load(append=false,success=null){
+            if(!ready()||busy||append&&!cursor)return;
+            const id=++version,oldCursor=append?cursor:null,requested=tab;
+            busy=true;failed=false;controls();area.replaceChildren();msg(t[16]);
+            if(!append){rows=[];cursor=null;selected=null;}
+            try{
+                const data=await profileRequest("/api/kinship",{action:requested,cursor:oldCursor});
+                if(!ready()||id!==version)return;
+                if(!Array.isArray(data.items)||data.items.length>25||!(data.nextCursor===null||UUID_RELATIVE.test(data.nextCursor))||
+                    (oldCursor&&data.nextCursor===oldCursor)||!data.items.every(r=>UUID_RELATIVE.test(r.id)&&typeof r.name==="string"&&Number.isInteger(r.year)&&["male","female"].includes(r.gender)&&
+                        (requested==="candidates"||typeof r.incoming==="boolean"&&kinKindValid(r.type)&&(r.reverse===null||kinKindValid(r.reverse)))))throw Error("invalid_response");
+                const ids=new Set(rows.map(r=>r.id));
+                for(const r of data.items)if(!ids.has(r.id)){ids.add(r.id);rows.push(r);}
+                cursor=data.nextCursor;msg(success||"");
+            }catch(e){if(ready()&&id===version){failed=true;error(e);if(success)msg(success+" "+status.textContent,true);}}
+            finally{if(id===version){busy=false;if(ready())draw();}}
+        }
+        async function write(action,payload){
+            if(!ready()||busy)return;
+            const id=++version;
+            busy=true;controls();for(const c of area.querySelectorAll("button,input,select"))c.disabled=true;
+            msg(t[16]);
+            try{
+                const r=await profileRequest("/api/kinship",{action,...payload});
+                if(!ready()||id!==version)return;
+                if(r.status!==({submit:"pending",accept:"accepted",reject:"rejected",cancel:"cancelled"}[action])||!UUID_RELATIVE.test(r.id))throw Error("invalid_response");
+                forgetKinPages();tab=action==="accept"?"connections":"requests";searchValue="";selected=null;
+                busy=false;await load(false,t[action==="submit"?17:action==="accept"?18:19]);
+            }catch(e){if(ready()&&id===version){error(e);busy=false;draw();}}
+            finally{if(id===version){busy=false;if(ready())controls();}}
+        }
+        box.addEventListener("toggle",()=>{
+            if(box.open){if(!busy)load(false);}
+            else{version++;busy=false;failed=false;rows=[];cursor=null;searchValue="";selected=null;area.replaceChildren();msg("");}
+        });
+    }
+
     function render() {
         for (const p of document.querySelectorAll("#content .panel p")) {
             if (["Telefon raqamlari yaşirilgan.", "Номера телефонов скрыты.", "Telefon numaraları gizlidir.", "Phone numbers are hidden.", "Телефон нөмірлері жасырылған.", "Telefon nömrələri gizlədilib.", "Рақамҳои телефон пинҳонанд."].includes(p.textContent.trim())) {
@@ -4003,6 +4178,7 @@
         renderSelfProfile();
         renderRelatives();
         renderClaims();
+        renderKinshipPanel();
     }
 
     async function verify() {
@@ -4049,7 +4225,7 @@
                     ["test", "production"].includes(data.group.mode) &&
                     typeof data.group.canManage === "boolean") {
                     verifiedGroup = { name: data.group.name, role: data.group.role,
-                        mode: data.group.mode, canManage: data.group.canManage };
+                        mode: data.group.mode, canManage: data.group.canManage, kinshipEnabled: data.kinshipEnabled === true };
                     warmKinPage("family");
                 } else if (data.group_error) {
                     groupError = data.group_error;
