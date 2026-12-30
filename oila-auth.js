@@ -1324,7 +1324,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v40 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v41 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -1669,7 +1669,7 @@
         }
     }
 
-    // Tree data is loaded only when opening the tree, never during background polling.
+    // Tree data is loaded on the home/tree screens only; no background polling.
     const treeWords={
         uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Yoş","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölina­di.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
         ru:["Вся семья","По отцу","По матери","По супругу","Выбранный родственник","Человек в центре","Я","Загрузка…","Не удалось загрузить дерево.","Обновить","Пока нет анкет.","Нет записанных связей в этой ветви.","Сначала привяжите свою анкету в разделе «Я».","Вписать","Закрыть","Возраст","Память","Связи","Записанные связи","Проверьте противоречивые связи.","Дерево слишком большое для тестовой версии.","Перемещайте дерево или нажимайте + / −.","Связей нет","Необходимо подтверждение группы.","Супружеские пары","Поколения"],
@@ -1688,6 +1688,7 @@
     const treeSiblings=new Set(["older_brother","younger_brother","older_sister","younger_sister"]);
     let treeCache=null;
     const treePainted=new WeakMap();
+    const homeTreeReads=new WeakMap();
     let treePortraitStop=null;
     function stopTreePortraits(){
         const stop=treePortraitStop;treePortraitStop=null;
@@ -2282,9 +2283,18 @@
         const home=document.getElementById("home-page");
         if(home){
             stopTreeExport();stopTreePortraits();
-            // Never show placeholder zeros as real statistics before a tree has been loaded.
-            const current=treeCache?.status==="ready"&&treeCache.group===verifiedGroup&&Date.now()-treeCache.at<60000?treeCache:null;
+            // Fetch once for this home view. Reuse the tree cache, including
+            // the in-flight request, and reload only on a new view or invalidation.
             const relatives=home.querySelector("#total-relatives"),families=home.querySelector("#total-families"),generations=home.querySelector("#total-generations");
+            if(!relatives&&!families&&!generations)return;
+            const previous=homeTreeReads.get(home),group=verifiedGroup,launch=window.Telegram?.WebApp?.initData;
+            let item=null;
+            if(state===2&&group&&launch){
+                item=previous?.item&&previous.item===treeCache&&previous.group===group&&previous.launch===launch
+                    ?previous.item:readTree();
+                if(item)homeTreeReads.set(home,{item,group,launch});
+            }else homeTreeReads.delete(home);
+            const current=item?.status==="ready"?item:null;
             const put=(el,value)=>{if(el&&el.textContent!==String(value))el.textContent=String(value);};
             const label=families?.parentElement?.querySelector("p");
             if(label&&label.textContent!==treeText()[24]){label.textContent=treeText()[24];label.setAttribute("data-no-translate","");}
@@ -2298,6 +2308,23 @@
                 }
                 put(relatives,current.stats.relatives);put(families,current.stats.pairs);put(generations,current.stats.generations);
             }else{put(relatives,"—");put(families,"—");put(generations,"—");}
+            // Explain a real failure rather than leaving unexplained dashes.
+            const grid=home.querySelector(".stats");
+            if(grid){
+                const old=home.querySelector("#oila-home-stats-status");
+                const error=item?.status==="error",conflict=current?.stats?.generations==="—";
+                const lang=document.documentElement.lang||"uz",t=treeText();
+                const key=error?"error:"+lang:conflict?"conflict:"+lang:"";
+                if(!key)old?.remove();
+                else if(old?.dataset.key!==key){
+                    old?.remove();const hint=node("div");hint.id="oila-home-stats-status";hint.dataset.key=key;
+                    hint.setAttribute("data-no-translate","");hint.setAttribute("role","status");
+                    Object.assign(hint.style,{fontSize:"14px",lineHeight:"1.4",margin:"8px 0",color:"#9a3428"});
+                    hint.append(node("p",error?(item.error==="tree_too_large"?t[20]:t[8]):t[19]));
+                    if(error)hint.append(makeButton(t[9],()=>{forgetTree();renderTree();},false));
+                    grid.after(hint);
+                }
+            }
             return;
         }
         const active=document.querySelector('.nav-item[aria-current="page"]')?.dataset.page;
