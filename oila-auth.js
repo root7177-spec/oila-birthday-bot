@@ -139,7 +139,7 @@
         const initData = window.Telegram?.WebApp?.initData;
         if (!["owner","admin"].includes(verifiedGroup?.role) || !initData) throw new Error("owner_required");
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 20000);
+        const timer = setTimeout(() => controller.abort(), path==="/api/admin/send-missed"?60000:20000);
         try {
             const response = await fetch(API_BASE + path, {
                 method: "POST", headers: { "Content-Type": "application/json" },
@@ -184,6 +184,26 @@
     async function trashCall(action,id=null){
         try{return await profileRequest("/api/trash",{action,id});}
         finally{if(action==="approve"||action==="restore"){forgetKinPages();kinImages=new WeakMap();}}
+    }
+    function greetingLabels(){
+        const words={
+          uz:["Yoqilgan","Öçirilgan","Ötkazib yuborilgan tabriklarni yuboriş","Bugungi vaqti ötgan, faol tabriklarni shu guruhga yuborasizmi?","Yuborildi","Xatolar yoki noaniq natijalar","Yuboriş natijasi noma’lum. Guruhni tekşiring."],
+          ru:["Включено","Выключено","Отправить пропущенные поздравления","Отправить в эту группу сегодняшние включённые поздравления, время которых уже наступило?","Отправлено","Ошибки или неопределённые результаты","Результат не получен. Проверьте сообщения в группе."],
+          en:["On","Off","Send missed greetings","Send today's enabled greetings whose scheduled time has passed to this group?","Sent","Errors or uncertain results","Result unavailable. Check the group."],
+          tr:["Açık","Kapalı","Kaçırılan kutlamaları gönder","Bugünün zamanı geçmiş etkin kutlamaları bu gruba gönderilsin mi?","Gönderildi","Hatalar veya belirsiz sonuçlar","Sonuç alınamadı. Grubu kontrol edin."],
+          kk:["Қосулы","Өшірулі","Өткізілген құттықтауларды жіберу","Бүгінгі уақыты өткен құттықтауларды осы топқа жіберу керек пе?","Жіберілді","Қателер немесе белгісіз нәтиже","Нәтиже белгісіз. Топты тексеріңіз."],
+          az:["Aktiv","Sönülü","Buraxılmış təbrikləri göndər","Bu gün vaxtı keçmiş aktiv təbriklər bu qrupa göndərilsin?","Göndərildi","Xətalar və ya qeyri-müəyyən nəticələr","Nəticə alınmadı. Qrupu yoxlayın."],
+          tg:["Фаъол","Хомӯш","Табрикоти гузаштаро фиристодан","Табрикоти фаъоли имрӯза, ки вақти онҳо гузаштааст, ба ин гурӯҳ фиристода шаванд?","Фиристода шуд","Хатоҳо ё натиҷаҳои номуайян","Натиҷа дастрас нест. Гурӯҳро санҷед."]
+        };return words[document.documentElement.lang]||words.uz;
+    }
+    function greetingSwitch(enabled,action,label){
+        const b=makeButton("",action,false),t=greetingLabels();
+        b.setAttribute("role","switch");b.setAttribute("aria-checked",String(enabled));b.setAttribute("aria-label",label);
+        Object.assign(b.style,{display:"flex",alignItems:"center",justifyContent:"space-between",minHeight:"54px",width:"100%",margin:"0",gap:"12px",textAlign:"left",padding:"10px 14px",color:"#193d32"});
+        const caption=node("strong",enabled?t[0]:t[1]),track=node("span"),thumb=node("span");
+        Object.assign(track.style,{display:"flex",alignItems:"center",justifyContent:enabled?"flex-end":"flex-start",padding:"3px",width:"50px",height:"28px",borderRadius:"99px",background:enabled?"#116948":"#81929e",flexShrink:"0",boxSizing:"border-box"});
+        Object.assign(thumb.style,{width:"22px",height:"22px",borderRadius:"50%",background:"#fff",boxShadow:"0 1px 4px #0003"});
+        track.append(thumb);b.replaceChildren(caption,track);return b;
     }
     function renderBirthdayAdmin(){
         const anchor=document.getElementById("oila-admin-panel"), old=document.getElementById("oila-birthday");
@@ -628,36 +648,36 @@
             choices.setAttribute("role","group");
             choices.setAttribute("aria-label","Avtomatik tabriklar · Toşkent vaqti");
             Object.assign(choices.style,{display:"grid",gap:"8px"});
-            const initial=data.enabled?data.time:"off";
+            const initial=data.time==="20:00"?"20:00":"08:00";
             let selected=initial;
-            const saveTime=button("Saqlaş",()=>run("settings",{
-                enabled:selected!=="off",
-                time:selected==="off"?(data.time==="20:00"?"20:00":"08:00"):selected
-            }),true);
-            const options=[["08:00","🌅 Ertalab · 08:00"],["20:00","🌙 Keçqurun · 20:00"],["off","Öçirilgan"]];
+            const toggle=greetingSwitch(data.enabled,()=>{if(!busy)run("settings",{enabled:!data.enabled,time:initial});},"Avtomatik tabriklar");
+            const saveTime=button("Saqlaş",()=>run("settings",{enabled:data.enabled,time:selected}),true);
+            const options=[["08:00","🌅 Ertalab · 08:00"],["20:00","🌙 Keçqurun · 20:00"]];
             const buttons=options.map(([value,text])=>{
-                const b=button("",()=>{selected=value;paint();});
-                b.setAttribute("aria-label",text);
-                choices.append(b);
-                return b;
+                const b=button(text,()=>{selected=value;paint();});choices.append(b);return b;
             });
             function paint(){
-                const valid=options.some(([v])=>v===selected);
-                buttons.forEach((b,i)=>{
-                    const [value,text]=options[i],on=selected===value;
-                    b.setAttribute("aria-pressed",String(on));
-                    b.textContent=(on?"✓  ":"")+text;
+                buttons.forEach((b,i)=>{const [value,text]=options[i],on=selected===value;
+                    b.setAttribute("aria-pressed",String(on));b.textContent=(on?"✓  ":"")+text;
                     Object.assign(b.style,{textAlign:"left",padding:"12px 16px",fontWeight:on?"700":"500",
-                        background:on?(value==="off"?"#42586c":"#116948"):"#eaf3fc",color:on?"white":"#204b70"});
+                        background:on?"#116948":"#eaf3fc",color:on?"white":"#204b70"});
                 });
-                saveTime.disabled=!valid||selected===initial;
-                saveTime.hidden=saveTime.disabled;
-                hint.hidden=valid&&selected===initial;
-                hint.textContent=valid?"Tanlovni saqlaş uçun «Saqlaş» tugmasini bosing.":"Avvalgi vaqt: "+data.time+". Yangi vaqt tanlang.";
-                note("");
+                saveTime.disabled=selected===initial;saveTime.hidden=saveTime.disabled;
+                hint.hidden=saveTime.disabled;hint.textContent="Tanlovni saqlaş uçun «Saqlaş» tugmasini bosing.";
             }
             paint();
-            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),node("div","Avtomatik tabriklar · Toşkent vaqti"),choices,hint,saveTime,
+            const words=greetingLabels();
+            const sendMissed=button("📨 "+words[2],async()=>{
+                if(busy||!await confirmChange(words[3])||busy||!box.isConnected)return;
+                busy=true;main.inert=true;note("Yuborilmoqda…");
+                try{
+                    const r=await adminRequest("/api/admin/send-missed",{action:"send",confirmed:true,group:groupName});
+                    if(!Number.isInteger(r.sent)||!Number.isInteger(r.failures))throw Error();
+                    note(words[4]+": "+r.sent+" · "+words[5]+": "+r.failures,r.failures>0);
+                }catch{note(words[6],true);}
+                finally{busy=false;main.inert=false;}
+            },true);
+            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),node("div","Avtomatik tabriklar · Toşkent vaqti"),toggle,choices,hint,saveTime,sendMissed,
                 button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list")));
             if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
@@ -1122,11 +1142,9 @@
             if(!data)return;
             if(!data.holidays.some(h=>h.code===selected))selected=data.holidays[0]?.code||null;
             const h=data.holidays.find(x=>x.code===selected);
-            const toggle=button(data.enabled?"✅ Yoqilgan · Öçiriş":"Öçirilgan · Yoqiş",()=>confirmRun(
+            const toggle=greetingSwitch(data.enabled,()=>{if(!busy)confirmRun(
                 data.enabled?"Bu guruhda avtomatik bayram tabriklari öçirilsinmi?":"«"+group+"» guruhida avtomatik bayram tabriklari yoqilsinmi?",
-                "settings",{enabled:!data.enabled}),true);
-            toggle.setAttribute("aria-pressed",String(data.enabled));
-            toggle.style.background=data.enabled?"#116948":"#42586c";
+                "settings",{enabled:!data.enabled});},"Bayram tabriklari");
             main.replaceChildren(node("strong","Bayram tabriklari · "+group),
                 node("div","Avtomatik tabriklar · "+data.time+" (Toşkent vaqti)"),toggle,
                 node("div","Vaqt tuğilgan kun tabriklari bilan umumiy."),button("Yangilaş",()=>run("list")));
@@ -1138,9 +1156,7 @@
                 pick.add(new Option((holiday.enabled?"✓ ":"○ ")+name(holiday.code)+(date?" · "+date:""),holiday.code));
             }
             pick.value=selected;pick.onchange=()=>{selected=pick.value;note("");draw();};
-            const holidayToggle=button(h.enabled?"✅ Bayram faol · Öçiriş":"Bayram öçirilgan · Yoqiş",()=>run("holiday",{code:h.code,enabled:!h.enabled}));
-            holidayToggle.setAttribute("aria-pressed",String(h.enabled));
-            if(h.enabled)Object.assign(holidayToggle.style,{background:"#e7f7ee",color:"#116948"});
+            const holidayToggle=greetingSwitch(h.enabled,()=>{if(!busy)run("holiday",{code:h.code,enabled:!h.enabled});},name(h.code));
             main.append(pick,holidayToggle);
             if(!h.month||!h.day)main.append(node("div","Hayit sanasi rasmiy tasdiqlangandan keyin belgilanadi."));
             const items=data.items.filter(t=>t.code===h.code);
@@ -1324,7 +1340,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v41 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v42 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -1671,7 +1687,7 @@
 
     // Tree data is loaded on the home/tree screens only; no background polling.
     const treeWords={
-        uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Yoş","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölina­di.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
+        uz:["Butun oila","Ota tomoni","Ona tomoni","Turmuş örtoğim tomoni","Tanlangan qarindoşlar","Markazdagi inson","Men","Yuklanmoqda…","Daraxt yuklanmadi.","Yangilaş","Hali anketalar yöq.","Bu yo‘nalishda aloqa yöq.","Avval «Men» bölimida anketangizni boğlang.","Moslaş","Yopiş","Yoş","Xotira","Aloqalar","Saqlangan aloqalar","Qarama-qarşi aloqalarni tekşiring.","Daraxt juda katta. Keyingi versiyada bölimlarga bölinadi.","Daraxtni siljiting yoki + / − tugmalarini bosing.","Aloqasi yöq","Guruh tasdiqlanishi kerak.","Juftliklar","Avlodlar"],
         ru:["Вся семья","По отцу","По матери","По супругу","Выбранный родственник","Человек в центре","Я","Загрузка…","Не удалось загрузить дерево.","Обновить","Пока нет анкет.","Нет записанных связей в этой ветви.","Сначала привяжите свою анкету в разделе «Я».","Вписать","Закрыть","Возраст","Память","Связи","Записанные связи","Проверьте противоречивые связи.","Дерево слишком большое для тестовой версии.","Перемещайте дерево или нажимайте + / −.","Связей нет","Необходимо подтверждение группы.","Супружеские пары","Поколения"],
         tr:["Tüm aile","Baba tarafı","Anne tarafı","Eşimin tarafı","Seçilen akraba","Merkezdeki kişi","Ben","Yükleniyor…","Ağaç yüklenemedi.","Yenile","Henüz kayıt yok.","Bu dalda kayıtlı bağ yok.","Önce Ben bölümünde profilinizi bağlayın.","Sığdır","Kapat","Yaş","Anma","Bağlar","Kayıtlı bağlar","Çelişen bağları kontrol edin.","Ağaç test sürümü için çok büyük.","Ağacı kaydırın veya + / − düğmelerine basın.","Bağ yok","Grup doğrulanmalı.","Çiftler","Nesiller"],
         en:["Whole family","Father’s side","Mother’s side","Spouse’s side","Selected relative","Person in focus","Me","Loading…","Could not load the tree.","Refresh","No profiles yet.","No recorded links in this branch.","Link your profile in Me first.","Fit","Close","Age","In memory","Relationships","Recorded relationships","Check conflicting relationships.","The tree is too large for this test version.","Scroll the tree or press + / −.","No links","Group verification required.","Couples","Generations"],
@@ -4252,7 +4268,7 @@
         state = 1;
         render();
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 12000);
+        const timeout = setTimeout(() => controller.abort(), 24000);
         try {
             const response = await fetch(API_URL, {
                 method: "POST",
