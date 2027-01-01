@@ -1365,7 +1365,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v44 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v46 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -1962,19 +1962,19 @@
             ctx.fillStyle="#2178ae";ctx.fillRect(0,0,size.width,70);
             ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";
             ctx.font="bold 23px Arial, sans-serif";ctx.fillText(treeFitText(ctx,"Oila · "+item.group.name,size.width-32),size.width/2,25);
-            ctx.font="15px Arial, sans-serif";ctx.fillText(treeFitText(ctx,branch,size.width-32),size.width/2,51);
+            ctx.font="15px Arial, sans-serif";ctx.fillText(treeFitText(ctx,layout.links.some(l=>l.inferred)?"? "+possibleParentText()+" · "+branch:branch,size.width-32),size.width/2,51);
             ctx.translate(size.offsetX,size.offsetY);
             for(const l of layout.links){
                 const a=layout.positions.get(l.source),b=layout.positions.get(l.target);
                 if(!a||!b)continue;
                 const x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2,dx=x2-x1,dy=y2-y1;
                 const bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
-                const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
-                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(bad||l.provisional?[6,4]:[]);
+                const color=bad?"#ad6425":l.inferred?"#8a879c":treeSpouses.has(l.type)?"#21845d":"#7396aa";
+                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(l.inferred&&!l.declared?[2,5]:l.inferred||bad||l.provisional?[6,4]:[]);
                 ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
                 if(Math.abs(dx)<a.w*1.2&&Math.abs(dy)>=a.h+50&&Math.abs(dy)<2*(a.h+78)){
                     ctx.font="12px Arial, sans-serif";
-                    const text=treeFitText(ctx,relationLabel(l.type),130),w=ctx.measureText(text).width+10;
+                    const text=treeFitText(ctx,(l.inferred?"? ":"")+relationLabel(l.type),130),w=ctx.measureText(text).width+10;
                     const x=(x1+x2)/2,y=(y1+y2)/2;ctx.fillStyle="#f3f8fa";ctx.fillRect(x-w/2,y-9,w,18);
                     ctx.fillStyle=color;ctx.fillText(text,x,y);
                 }
@@ -2117,19 +2117,96 @@
         }
         return selected;
     }
+    // Resolve constraints in priority order. Rejected edges remain visible
+    // and never change the stored relationship or the ranks of accepted edges.
+    function treeRankGraph(data,graph,visible){
+        const edges=new Map([...visible].map(id=>[id,[]])),bad=new Set();
+        const links=data.links.filter(l=>visible.has(l.source)&&visible.has(l.target)&&Object.hasOwn(treeShift,l.type));
+        const priority=l=> (l.provisional?10:0)+(treeParents.has(l.type)?0:treeSiblings.has(l.type)||treeSpouses.has(l.type)?1:2);
+        links.sort((a,b)=>priority(a)-priority(b)||a.source.localeCompare(b.source)||a.target.localeCompare(b.target)||a.type.localeCompare(b.type));
+        for(const l of links){
+            const delta=treeShift[l.type],ranks=new Map([[l.source,0]]),queue=[l.source];
+            for(let i=0;i<queue.length&&!ranks.has(l.target);i++)for(const e of edges.get(queue[i])){
+                if(!ranks.has(e.id)){ranks.set(e.id,ranks.get(queue[i])+e.delta);queue.push(e.id);}
+            }
+            if(ranks.has(l.target)&&ranks.get(l.target)!==delta){bad.add(l);continue;}
+            edges.get(l.source).push({id:l.target,delta,link:l,forward:true});
+            edges.get(l.target).push({id:l.source,delta:-delta,link:l,forward:false});
+        }
+        return {edges,byId:graph.byId,bad};
+    }
+    // A sibling may share a parent, but half-siblings exist. Draw only
+    // unambiguous possible parent links; never persist or count them.
+    function possibleTreeParents(data,rankGraph,visible){
+        const explicit=new Set(),candidates=new Map(),parents=new Map(),recorded=new Set();
+        const key=(a,b)=>[a,b].sort().join(":");
+        for(const l of data.links){
+            explicit.add(key(l.source,l.target));
+            if(treeParents.has(l.type)){
+                const child=treeShift[l.type]===-1?l.source:l.target,parent=treeShift[l.type]===-1?l.target:l.source;
+                recorded.add(child+":"+rankGraph.byId.get(parent).gender);
+            }
+        }
+        for(const [id,edges] of rankGraph.edges){
+            const byGender=new Map();
+            for(const e of edges)if(e.delta===-1&&treeParents.has(e.link.type)){
+                const gender=rankGraph.byId.get(e.id).gender;
+                if(!byGender.has(gender))byGender.set(gender,new Set());
+                byGender.get(gender).add(e.id);
+            }
+            parents.set(id,byGender);
+        }
+        for(const [id,edges] of rankGraph.edges){
+            for(const e of edges)if(treeSiblings.has(e.link.type)&&e.delta===0){
+                for(const [gender,set] of parents.get(e.id)){
+                    const scope=e.link.siblingScope||"unknown";
+                    if(scope==="step"||scope==="father"&&gender!=="male"||scope==="mother"&&gender!=="female")continue;
+                    if(recorded.has(id+":"+gender))continue;
+                    const k=id+":"+gender;
+                    if(!candidates.has(k))candidates.set(k,{id,gender,ids:new Set(),declared:new Set()});
+                    for(const p of set){
+                        candidates.get(k).ids.add(p);
+                        if(scope!=="unknown")candidates.get(k).declared.add(p);
+                    }
+                }
+            }
+        }
+        const result=[];
+        for(const {id,gender,ids,declared} of candidates.values()){
+            if(ids.size!==1)continue;
+            const parent=ids.values().next().value;
+            if(parent===id||!visible.has(parent)||explicit.has(key(id,parent)))continue;
+            result.push({source:id,target:parent,type:gender==="male"?"father":"mother",inferred:true,declared:declared.has(parent)});
+        }
+        return result;
+    }
+    const possibleParentWords={
+        uz:"Avtomatik ota-ona boğlanişlari anketaga yozilmaydi. Nuqtali çiziq — ehtimoliy umumiy ota-ona.",
+        ru:"Автоматические связи с общими родителями не записываются в анкеты. Точки — родство предполагается.",
+        en:"Dotted line: possible shared parent (unconfirmed).",
+        tr:"Noktalı çizgi: olası ortak ebeveyn (onaysız).",
+        kk:"Нүктелі сызық — ықтимал ортақ ата-ана (расталмаған).",
+        az:"Nöqtəli xətt — ehtimal olunan ortaq valideyn (təsdiqsiz).",
+        tg:"Хати нуқтадор — волидайни эҳтимолии умумӣ (тасдиқнашуда)."
+    };
+    function possibleParentText(){return possibleParentWords[document.documentElement.lang]||possibleParentWords.uz;}
+    function treeConflictNames(layout,graph){
+        return [...layout.bad].map(l=>graph.byId.get(l.source).name+" → "+relationLabel(l.type)+" → "+graph.byId.get(l.target).name);
+    }
     function treeLayout(data,graph,visible,preferred){
-        const W=176,H=142,X=24,Y=78,PAD=20,positions=new Map(),levels=new Map(),bad=new Set();
+        const W=176,H=142,X=24,Y=78,PAD=20,positions=new Map(),levels=new Map();
+        const ranked=treeRankGraph(data,graph,visible),bad=ranked.bad;
         const remaining=new Set(visible),components=[],isolated=[];
         let width=0,height=PAD,maxGenerations=0;
         const cmp=(a,b)=>graph.byId.get(a).name.localeCompare(graph.byId.get(b).name)||a.localeCompare(b);
         const order=[preferred,...Array.from(visible).sort(cmp)].filter(Boolean);
         for(const root of order){
             if(!remaining.has(root))continue;
-            const members=treeComponent(graph,root,remaining,true);
+            const members=treeComponent(ranked,root,remaining,true);
             for(const id of members)remaining.delete(id);
             if(members.size===1&&root!==preferred){isolated.push(root);continue;}
             const rank=new Map([[root,0]]),queue=[root];
-            for(let i=0;i<queue.length;i++)for(const e of graph.edges.get(queue[i])||[]){
+            for(let i=0;i<queue.length;i++)for(const e of ranked.edges.get(queue[i])||[]){
                 if(e.delta===null||!members.has(e.id))continue;
                 const n=rank.get(queue[i])+e.delta;
                 if(!rank.has(e.id)){rank.set(e.id,n);queue.push(e.id);}
@@ -2147,7 +2224,7 @@
                 if(left.has(root)){arr.push(root);left.delete(root);}
                 for(let z=0;z<arr.length||left.size;z++){
                     if(z===arr.length){const id=left.values().next().value;arr.push(id);left.delete(id);}
-                    for(const e of graph.edges.get(arr[z])||[])if(treeSpouses.has(e.link.type)&&left.has(e.id)){
+                    for(const e of ranked.edges.get(arr[z])||[])if(treeSpouses.has(e.link.type)&&left.has(e.id)){
                         arr.push(e.id);left.delete(e.id);
                     }
                 }
@@ -2169,7 +2246,7 @@
             const c=components[p.component];
             if(c)p.x+=(width-c.width)/2;
         }
-        const links=data.links.filter(l=>visible.has(l.source)&&visible.has(l.target));
+        const links=data.links.filter(l=>visible.has(l.source)&&visible.has(l.target)).concat(possibleTreeParents(data,ranked,visible));
         return {positions,links,bad,levels,width:Math.max(width,216),height:Math.max(160,...[...positions.values()].map(p=>p.y+p.h+PAD)),maxGenerations};
     }
     async function fetchTree(launch){
@@ -2264,14 +2341,14 @@
             const x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2;
             const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
             const edge=node("div"),bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
-            const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
+            const color=bad?"#ad6425":l.inferred?"#8a879c":treeSpouses.has(l.type)?"#21845d":"#7396aa";
             Object.assign(edge.style,{position:"absolute",left:x1+"px",top:y1+"px",width:len+"px",height:"0",
-                borderTop:"2px "+(bad||l.provisional?"dashed":"solid")+" "+color,transformOrigin:"0 0",transform:"rotate("+Math.atan2(dy,dx)+"rad)",
+                borderTop:"2px "+(l.inferred&&!l.declared?"dotted":l.inferred||bad||l.provisional?"dashed":"solid")+" "+color,transformOrigin:"0 0",transform:"rotate("+Math.atan2(dy,dx)+"rad)",
                 pointerEvents:"none"});
             stage.append(edge);
             // Label the open vertical gap only. All labels are also available in card details.
             if(Math.abs(dx)<a.w*1.2&&Math.abs(dy)>=a.h+50&&Math.abs(dy)<2*(a.h+78)){
-                const label=node("span",relationLabel(l.type));
+                const label=node("span",(l.inferred?"? ":"")+relationLabel(l.type));
                 Object.assign(label.style,{position:"absolute",left:(x1+x2)/2+"px",top:(y1+y2)/2+"px",transform:"translate(-50%,-50%)",
                     fontSize:"12px",background:"#f3f8fa",padding:"2px 5px",borderRadius:"4px",maxWidth:"130px",
                     whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",color,pointerEvents:"none"});
@@ -2291,8 +2368,17 @@
             }
             viewport.hidden=false;toolbar.style.display="grid";save.hidden=false;
             layout=treeLayout(data,graph,ids,preferred);
-            if(layout.bad.size)info.textContent=t[19];
-            if(layout.links.some(l=>l.provisional))info.textContent=(info.textContent?info.textContent+" · ":"")+provisionalKinText()[5];
+            if(layout.bad.size){
+                const warning=node("div",t[19]);
+                warning.style.color="#9a3428";
+                const names=treeConflictNames(layout,graph);
+                const list=node("details"),summary=node("summary","⚠ "+names.length);
+                list.append(summary);
+                for(const name of names)list.append(node("div",name));
+                warning.append(list);info.append(warning);
+            }
+            if(layout.links.some(l=>l.provisional))info.append(node("div",provisionalKinText()[5]));
+            if(layout.links.some(l=>l.inferred))info.append(node("div",possibleParentText()));
             stage.style.width=layout.width+"px";stage.style.height=layout.height+"px";
             for(const l of layout.links)line(l);
             for(const [id,p] of layout.positions){
@@ -2346,7 +2432,7 @@
                     const layout=treeLayout(data,graph,visible,data.self_id);
                     const pairs=new Set(data.links.filter(l=>treeSpouses.has(l.type)&&!l.provisional).map(l=>[l.source,l.target].sort().join(":")));
                     current.stats={relatives:data.people.length-(data.self_id?1:0),pairs:pairs.size,
-                        generations:layout.bad.size?"—":layout.maxGenerations};
+                        generations:layout.bad.size?"≈"+layout.maxGenerations:layout.maxGenerations,conflict:layout.bad.size>0};
                 }
                 put(relatives,current.stats.relatives);put(families,current.stats.pairs);put(generations,current.stats.generations);
             }else{put(relatives,"—");put(families,"—");put(generations,"—");}
@@ -2354,7 +2440,7 @@
             const grid=home.querySelector(".stats");
             if(grid){
                 const old=home.querySelector("#oila-home-stats-status");
-                const error=item?.status==="error",conflict=current?.stats?.generations==="—";
+                const error=item?.status==="error",conflict=current?.stats?.conflict===true;
                 const lang=document.documentElement.lang||"uz",t=treeText();
                 const key=error?"error:"+lang:conflict?"conflict:"+lang:"";
                 if(!key)old?.remove();
@@ -4110,6 +4196,26 @@
     }
     const provisionalKinWords={"uz": ["Boğlanişlar", "Boğlaniş qöşiş", "Boğlaniş qöşildi. Istasangiz tasdiqlang yoki olib taşlang.", "Olib taşlaş", "Boğlaniş qöşildi (tasdiqlanmagan).", "Punktir çiziq — tasdiqlanmagan boğlaniş."], "ru": ["Добавленные связи", "Добавить связь", "Связь уже добавлена. Можно подтвердить или удалить.", "Удалить связь", "Связь добавлена (без подтверждения).", "Пунктир — связь ещё не подтверждена."], "en": ["Added links", "Add connection", "Link added. You can confirm or remove it.", "Remove link", "Connection added (unconfirmed).", "Dashed line: unconfirmed connection."], "tr": ["Eklenen bağlantılar", "Bağlantı ekle", "Bağlantı eklendi. Onaylayabilir veya kaldırabilirsiniz.", "Bağlantıyı kaldır", "Bağlantı eklendi (onaysız).", "Kesik çizgi: onaylanmamış bağlantı."], "kk": ["Қосылған байланыстар", "Байланыс қосу", "Байланыс қосылды. Растауға немесе жоюға болады.", "Байланысты жою", "Байланыс қосылды (расталмаған).", "Үзік сызық — расталмаған байланыс."], "az": ["Əlavə edilmiş əlaqələr", "Əlaqə əlavə et", "Əlaqə əlavə edildi. Təsdiqləyə və ya silə bilərsiniz.", "Əlaqəni sil", "Əlaqə əlavə edildi (təsdiqlənməyib).", "Qırıq xətt — təsdiqlənməmiş əlaqə."], "tg": ["Робитаҳои иловашуда", "Робита илова кардан", "Робита илова шуд. Метавонед тасдиқ ё ҳазф кунед.", "Робитаро ҳазф кардан", "Робита илова шуд (тасдиқнашуда).", "Хати канда — робитаи тасдиқнашуда."]};
     const provisionalKinText=()=>provisionalKinWords[document.documentElement.lang]||provisionalKinWords.uz;
+    const siblingScopeWords={
+        uz:["Umumiy ota-ona","Tuğişgan (ota va ona)","Ota bir","Ona bir","Ögay (umumiy ota-ona yöq)","Noma’lum","Saqlaş"],
+        ru:["Общие родители","Родные (отец и мать)","По отцу","По матери","Сводные (без общих родителей)","Неизвестно","Сохранить"],
+        en:["Shared parents","Full siblings (both parents)","Same father","Same mother","Step-siblings (no shared parent)","Unknown","Save"],
+        tr:["Ortak ebeveyn","Öz kardeş (anne ve baba)","Baba bir","Anne bir","Üvey (ortak ebeveyn yok)","Bilinmiyor","Kaydet"],
+        kk:["Ортақ ата-ана","Туған (әке және ана)","Әкесі бір","Анасы бір","Ортақ ата-ана жоқ","Белгісіз","Сақтау"],
+        az:["Ortaq valideyn","Doğma (ata və ana)","Ata bir","Ana bir","Ögey (ortaq valideyn yoxdur)","Naməlum","Saxla"],
+        tg:["Волидайни умумӣ","Ҳам падар ва ҳам модар","Падари умумӣ","Модари умумӣ","Бе волидайни умумӣ","Номаълум","Сабт"]
+    };
+    const siblingScopes=["full","father","mother","step","unknown"];
+    function siblingScopeSelect(initial="full"){
+        const labels=siblingScopeWords[document.documentElement.lang]||siblingScopeWords.uz;
+        const lab=node("label",labels[0]),select=node("select");
+        select.setAttribute("aria-label",labels[0]);
+        for(let i=0;i<siblingScopes.length;i++){
+            const o=node("option",labels[i+1]);o.value=siblingScopes[i];select.append(o);
+        }
+        select.value=siblingScopes.includes(initial)?initial:"unknown";
+        lab.append(select);return {lab,select,labels};
+    }
     function renderKinshipPanel(){
         const main=document.getElementById("content");
         if(!main)return;
@@ -4149,8 +4255,8 @@
             el.append(node("strong",r.name),node("p",String(r.year)));
             return el;
         }
-        function relationInput(parent,options,label,submitLabel,submit){
-            const select=node("select"),lab=node("label",label),other=node("input"),notice=node("p");
+        function relationInput(parent,options,label,submitLabel,submit,allowScope=false){
+            const select=node("select"),lab=node("label",label),other=node("input"),notice=node("p"),scope=siblingScopeSelect();
             notice.setAttribute("role","alert");notice.hidden=true;
             Object.assign(notice.style,{color:"#9a3428",fontWeight:"600",margin:"6px 0",fontSize:"15px"});
             select.setAttribute("aria-label",label);other.setAttribute("aria-label",t[26]);other.placeholder=t[26];other.maxLength=146;other.hidden=true;
@@ -4159,11 +4265,11 @@
             }
             const go=btn(submitLabel,()=>{const k=select.value==="custom"?normalizedRelation("custom",other.value):select.value;
                 if(!kinKindValid(k)){notice.textContent=t[22];notice.hidden=false;return;}
-                notice.hidden=true;submit(k,notice);});
-            function update(){notice.hidden=true;other.hidden=select.value!=="custom";go.disabled=!select.value||select.value==="custom"&&!normalizedRelation("custom",other.value);}
+                notice.hidden=true;submit(k,notice,allowScope&&treeSiblings.has(k)?scope.select.value:undefined);});
+            function update(){notice.hidden=true;scope.lab.hidden=!allowScope||!treeSiblings.has(select.value);other.hidden=select.value!=="custom";go.disabled=!select.value||select.value==="custom"&&!normalizedRelation("custom",other.value);}
             select.addEventListener("change",update);other.addEventListener("input",update);
             if(options.length===1)select.value=options[0];
-            update();lab.append(select);parent.append(lab,other,go,notice);
+            update();lab.append(select);parent.append(lab,other,scope.lab,go,notice);
         }
         function draw(){
             if(!ready())return;
@@ -4184,7 +4290,7 @@
                         if(selected===r.id){
                             const options=kinChoices.filter(k=>!(MALE_TYPES.has(k)||["grandson","son_in_law"].includes(k))||r.gender==="male")
                                 .filter(k=>!(FEMALE_TYPES.has(k)||["granddaughter","daughter_in_law"].includes(k))||r.gender==="female");
-                            relationInput(el,options,t[5],t[6],(kind,notice)=>write("submit",{targetId:r.id,kind},notice));
+                            relationInput(el,options,t[5],t[6],(kind,notice,siblingScope)=>write("submit",{targetId:r.id,kind,...(siblingScope?{siblingScope}:{})},notice),true);
                             el.append(btn(t[13],()=>{selected=null;list();},false));
                         }else el.append(btn(t[28],()=>{selected=r.id;list();},false));
                         result.append(el);
@@ -4195,6 +4301,15 @@
                 if(!rows.length)area.append(node("p",t[14]));
                 for(const r of rows){
                     const el=card(r);
+                    if(treeSiblings.has(r.type)){
+                        const scope=siblingScopeSelect(r.siblingScope||"unknown");
+                        if(!r.incoming){
+                            el.append(scope.lab,btn(scope.labels[6],()=>write("scope",{requestId:r.id,siblingScope:scope.select.value}),false));
+                        }else{
+                            const idx=siblingScopes.indexOf(r.siblingScope||"unknown");
+                            el.append(node("p",scope.labels[0]+": "+scope.labels[(idx<0?4:idx)+1]));
+                        }
+                    }
                     if(tab==="connections"){
                         el.append(node("p",kinLabel(r.type,t)));
                         if(r.reverse)el.append(node("p",t[34]+": "+kinLabel(r.reverse,t)));
@@ -4246,9 +4361,9 @@
             try{
                 const r=await profileRequest("/api/kinship",{action,...payload});
                 if(!ready()||id!==version)return;
-                if(r.status!==({submit:"pending",accept:"accepted",reject:"rejected",cancel:"cancelled"}[action])||!UUID_RELATIVE.test(r.id))throw Error("invalid_response");
-                forgetKinPages();tab=action==="accept"?"connections":"requests";searchValue="";selected=null;
-                busy=false;await load(false,t[action==="submit"?17:action==="accept"?18:19]);
+                if(r.status!==({submit:"pending",accept:"accepted",reject:"rejected",cancel:"cancelled",scope:"scoped"}[action])||!UUID_RELATIVE.test(r.id))throw Error("invalid_response");
+                forgetKinPages();tab=action==="scope"?tab:action==="accept"?"connections":"requests";searchValue="";selected=null;
+                busy=false;await load(false,action==="scope"?"✅":t[action==="submit"?17:action==="accept"?18:19]);
             }catch(e){if(ready()&&id===version){
                 const message=errorText(e,payload.kind||payload.reverse);
                 if(notice&&notice.isConnected){msg("");notice.textContent=message;notice.hidden=false;}
