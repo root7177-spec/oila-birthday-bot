@@ -205,6 +205,26 @@
         Object.assign(thumb.style,{width:"22px",height:"22px",borderRadius:"50%",background:"#fff",boxShadow:"0 1px 4px #0003"});
         track.append(thumb);b.replaceChildren(caption,track);return b;
     }
+    function compactGreetingDetails(label,...children){
+        const details=node("details"),summary=node("summary",label),body=node("div");
+        Object.assign(details.style,{borderTop:"1px solid #bfd3df",minWidth:"0"});
+        Object.assign(summary.style,{fontWeight:"600",cursor:"pointer",padding:"14px 0",overflowWrap:"anywhere"});
+        Object.assign(body.style,{display:"grid",gap:"10px",paddingBottom:"10px",minWidth:"0"});
+        body.append(...children);details.append(summary,body);return details;
+    }
+    function compactGreetingText(key){
+        const labels={
+            uz:["Tabrik matnlari","Qoşımça sozlamalar","Bayram holati"],
+            ru:["Тексты поздравлений","Дополнительные настройки","Статус праздника"],
+            en:["Greeting texts","Advanced settings","Holiday status"],
+            tr:["Kutlama metinleri","Ek ayarlar","Bayram durumu"],
+            kk:["Құттықтау мәтіндері","Қосымша баптаулар","Мереке күйі"],
+            az:["Təbrik mətnləri","Əlavə ayarlar","Bayram vəziyyəti"],
+            tg:["Матни табрикот","Танзимоти иловагӣ","Ҳолати ид"]
+        };
+        return (labels[document.documentElement.lang]||labels.uz)[key];
+    }
+
     function renderBirthdayAdmin(){
         const anchor=document.getElementById("oila-admin-panel"), old=document.getElementById("oila-birthday");
         const placeholder=document.querySelector('#content input[type="time"][value="08:00"]')?.closest(".panel");
@@ -648,11 +668,11 @@
             choices.setAttribute("role","group");
             choices.setAttribute("aria-label","Avtomatik tabriklar · Toşkent vaqti");
             Object.assign(choices.style,{display:"grid",gap:"8px"});
-            const initial=data.time==="20:00"?"20:00":"08:00";
+            const initial=data.time==="11:00"||data.time==="20:00"?"11:00":"08:00";
             let selected=initial;
             const toggle=greetingSwitch(data.enabled,()=>{if(!busy)run("settings",{enabled:!data.enabled,time:initial});},"Avtomatik tabriklar");
             const saveTime=button("Saqlaş",()=>run("settings",{enabled:data.enabled,time:selected}),true);
-            const options=[["08:00","🌅 Ertalab · 08:00"],["20:00","🌙 Keçqurun · 20:00"]];
+            const options=[["08:00","🌅 Ertalab · 08:00"],["11:00","☀️ Kunduz · 11:00"]];
             const buttons=options.map(([value,text])=>{
                 const b=button(text,()=>{selected=value;paint();});choices.append(b);return b;
             });
@@ -677,9 +697,13 @@
                 }catch{note(words[6],true);}
                 finally{busy=false;main.inert=false;}
             },true);
-            main.replaceChildren(node("strong","🎂 Tuğilgan kun · "+groupName),node("div","Avtomatik tabriklar · Toşkent vaqti"),toggle,choices,hint,saveTime,sendMissed,
-                button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Tabrik suratlari",gallery),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list")));
-            if(!data.items.length)main.append(node("div","Hozirça tabriklar yöq."));
+            const texts=compactGreetingDetails(compactGreetingText(0)+" · "+data.items.length,
+                button("＋ Tabrik qöşiş",()=>edit(null),true));
+            const textBody=texts.lastElementChild;
+            main.replaceChildren(node("div","Avtomatik tabriklar · Toşkent vaqti"),toggle,choices,hint,saveTime,sendMissed,texts,
+                button("🖼 Tabrik suratlari",gallery),
+                compactGreetingDetails(compactGreetingText(1),button("🧪 Sinov tabrigi",testScreen),button("Yangilaş",()=>run("list"))));
+            if(!data.items.length)textBody.append(node("div","Hozirça tabriklar yöq."));
             for(const [key,label] of Object.entries(kinds)){
                 const rows=data.items.filter(item=>item.kind===key);
                 if(!rows.length)continue;
@@ -694,16 +718,15 @@
                         if(await confirmChange("Bu tabrik öçirilsinmi?"))await run("archive",{id:row.id});
                     });
                     del.style.color="#aa2b24";
-                    card.append(node("strong",row.enabled?"✅ Faol":"⏸ Faol emas"),body,
-                        button("Tahrirlaş",()=>edit(row),true),
-                        button(row.enabled?"Faolsizlantiriş":"Faollaştiriş",()=>run("toggle",{id:row.id,enabled:!row.enabled})),del);
+                    card.append(body,greetingSwitch(row.enabled,()=>{if(!busy)run("toggle",{id:row.id,enabled:!row.enabled});},"Tabrik"),
+                        button("Tahrirlaş",()=>edit(row),true),del);
                     group.append(card);
                 }
-                main.append(group);
+                textBody.append(group);
             }
             top();
         }
-        box.addEventListener("toggle",()=>{if(box.open&&!busy&&!data)run("list");});
+        box.addEventListener("toggle",e=>{if(e.target===box&&box.open&&!busy&&!data)run("list");});
     }
 
     function renderHolidayAdmin(){
@@ -1145,9 +1168,7 @@
             const toggle=greetingSwitch(data.enabled,()=>{if(!busy)confirmRun(
                 data.enabled?"Bu guruhda avtomatik bayram tabriklari öçirilsinmi?":"«"+group+"» guruhida avtomatik bayram tabriklari yoqilsinmi?",
                 "settings",{enabled:!data.enabled});},"Bayram tabriklari");
-            main.replaceChildren(node("strong","Bayram tabriklari · "+group),
-                node("div","Avtomatik tabriklar · "+data.time+" (Toşkent vaqti)"),toggle,
-                node("div","Vaqt tuğilgan kun tabriklari bilan umumiy."),button("Yangilaş",()=>run("list")));
+            main.replaceChildren(node("div","Avtomatik tabriklar · "+data.time+" (Toşkent vaqti)"),toggle);
             if(!h)return;
             const pick=field(node("select"));
             pick.setAttribute("aria-label","Bayramni tanlaş");
@@ -1157,23 +1178,27 @@
             }
             pick.value=selected;pick.onchange=()=>{selected=pick.value;note("");draw();};
             const holidayToggle=greetingSwitch(h.enabled,()=>{if(!busy)run("holiday",{code:h.code,enabled:!h.enabled});},name(h.code));
-            main.append(pick,holidayToggle);
+            main.append(pick);
             if(!h.month||!h.day)main.append(node("div","Hayit sanasi rasmiy tasdiqlangandan keyin belgilanadi."));
             const items=data.items.filter(t=>t.code===h.code);
             const trial=button("🧪 Sinov tabrigi",test);trial.disabled=!items.some(t=>t.enabled);
-            main.append(button("＋ Tabrik qöşiş",()=>edit(null),true),button("🖼 Bayram suratlari",gallery),trial);
-            if(!items.length)main.append(node("p","Tabriklar yöq."));
+            const texts=compactGreetingDetails(compactGreetingText(0)+" · "+items.length,button("＋ Tabrik qöşiş",()=>edit(null),true));
+            const textBody=texts.lastElementChild;
+            if(!items.length)textBody.append(node("p","Tabriklar yöq."));
             for(const row of items){
-                const card=node("div");
-                Object.assign(card.style,{display:"grid",gap:"10px",padding:"12px 0",borderTop:"1px solid #bfd3df"});
+                const first=String(row.text||"").trim().split(/\r?\n/)[0];
+                const label=(row.enabled?"✓ ":"○ ")+[...first].slice(0,60).join("")+([...first].length>60?"…":"");
                 const del=button("Öçiriş",()=>confirmRun("Bu tabrik öçirilsinmi?","archive",{code:h.code,id:row.id}));
                 del.style.color="#ad3024";
-                card.append(node("strong",row.enabled?"✅ Faol":"⏸ Faol emas"),block(row.text),button("Tahrirlaş",()=>edit(row),true),
-                    button(row.enabled?"Faolsizlantiriş":"Faollaştiriş",()=>run("toggle",{code:h.code,id:row.id,enabled:!row.enabled})),del);
-                main.append(card);
+                textBody.append(compactGreetingDetails(label,block(row.text),
+                    greetingSwitch(row.enabled,()=>{if(!busy)run("toggle",{code:h.code,id:row.id,enabled:!row.enabled});},"Tabrik"),
+                    button("Tahrirlaş",()=>edit(row),true),del));
             }
+            main.append(texts,button("🖼 Bayram suratlari",gallery),
+                compactGreetingDetails(compactGreetingText(1),node("strong",compactGreetingText(2)+" · "+name(h.code)),
+                    holidayToggle,trial,button("Yangilaş",()=>run("list"))));
         }
-        box.addEventListener("toggle",()=>{if(box.open&&!busy&&screen==="list")run("list");});
+        box.addEventListener("toggle",e=>{if(e.target===box&&box.open&&!busy&&screen==="list")run("list");});
     }
 
     function renderTrash(){
@@ -1340,7 +1365,7 @@
                 draw(data);
                 const time=new Date().toLocaleTimeString(lang==="uz"?"uz-Latn":lang,{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tashkent"});
                 status.textContent="✅ "+t[4]+" · "+time;status.style.color="#227345";
-                version.textContent=t[15]+" · UI v42 · API creator_stats_v1";
+                version.textContent=t[15]+" · UI v44 · API creator_stats_v1";
             }catch(e){
                 if(alive()&&id===generation){
                     cards.replaceChildren();rows.replaceChildren();version.textContent="";
@@ -1945,7 +1970,7 @@
                 const x1=a.x+a.w/2,y1=a.y+a.h/2,x2=b.x+b.w/2,y2=b.y+b.h/2,dx=x2-x1,dy=y2-y1;
                 const bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
                 const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
-                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(bad?[6,4]:[]);
+                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(bad||l.provisional?[6,4]:[]);
                 ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
                 if(Math.abs(dx)<a.w*1.2&&Math.abs(dy)>=a.h+50&&Math.abs(dy)<2*(a.h+78)){
                     ctx.font="12px Arial, sans-serif";
@@ -2241,7 +2266,7 @@
             const edge=node("div"),bad=layout.bad.has(l)||!Object.hasOwn(treeShift,l.type);
             const color=bad?"#ad6425":treeSpouses.has(l.type)?"#21845d":"#7396aa";
             Object.assign(edge.style,{position:"absolute",left:x1+"px",top:y1+"px",width:len+"px",height:"0",
-                borderTop:"2px "+(bad?"dashed":"solid")+" "+color,transformOrigin:"0 0",transform:"rotate("+Math.atan2(dy,dx)+"rad)",
+                borderTop:"2px "+(bad||l.provisional?"dashed":"solid")+" "+color,transformOrigin:"0 0",transform:"rotate("+Math.atan2(dy,dx)+"rad)",
                 pointerEvents:"none"});
             stage.append(edge);
             // Label the open vertical gap only. All labels are also available in card details.
@@ -2267,6 +2292,7 @@
             viewport.hidden=false;toolbar.style.display="grid";save.hidden=false;
             layout=treeLayout(data,graph,ids,preferred);
             if(layout.bad.size)info.textContent=t[19];
+            if(layout.links.some(l=>l.provisional))info.textContent=(info.textContent?info.textContent+" · ":"")+provisionalKinText()[5];
             stage.style.width=layout.width+"px";stage.style.height=layout.height+"px";
             for(const l of layout.links)line(l);
             for(const [id,p] of layout.positions){
@@ -2318,7 +2344,7 @@
                 if(!current.stats){
                     const {data,graph}=current,visible=new Set(graph.byId.keys());
                     const layout=treeLayout(data,graph,visible,data.self_id);
-                    const pairs=new Set(data.links.filter(l=>treeSpouses.has(l.type)).map(l=>[l.source,l.target].sort().join(":")));
+                    const pairs=new Set(data.links.filter(l=>treeSpouses.has(l.type)&&!l.provisional).map(l=>[l.source,l.target].sort().join(":")));
                     current.stats={relatives:data.people.length-(data.self_id?1:0),pairs:pairs.size,
                         generations:layout.bad.size?"—":layout.maxGenerations};
                 }
@@ -4082,6 +4108,8 @@
         if(["younger_brother","younger_sister"].includes(kind))return texts[3];
         return null;
     }
+    const provisionalKinWords={"uz": ["Boğlanişlar", "Boğlaniş qöşiş", "Boğlaniş qöşildi. Istasangiz tasdiqlang yoki olib taşlang.", "Olib taşlaş", "Boğlaniş qöşildi (tasdiqlanmagan).", "Punktir çiziq — tasdiqlanmagan boğlaniş."], "ru": ["Добавленные связи", "Добавить связь", "Связь уже добавлена. Можно подтвердить или удалить.", "Удалить связь", "Связь добавлена (без подтверждения).", "Пунктир — связь ещё не подтверждена."], "en": ["Added links", "Add connection", "Link added. You can confirm or remove it.", "Remove link", "Connection added (unconfirmed).", "Dashed line: unconfirmed connection."], "tr": ["Eklenen bağlantılar", "Bağlantı ekle", "Bağlantı eklendi. Onaylayabilir veya kaldırabilirsiniz.", "Bağlantıyı kaldır", "Bağlantı eklendi (onaysız).", "Kesik çizgi: onaylanmamış bağlantı."], "kk": ["Қосылған байланыстар", "Байланыс қосу", "Байланыс қосылды. Растауға немесе жоюға болады.", "Байланысты жою", "Байланыс қосылды (расталмаған).", "Үзік сызық — расталмаған байланыс."], "az": ["Əlavə edilmiş əlaqələr", "Əlaqə əlavə et", "Əlaqə əlavə edildi. Təsdiqləyə və ya silə bilərsiniz.", "Əlaqəni sil", "Əlaqə əlavə edildi (təsdiqlənməyib).", "Qırıq xətt — təsdiqlənməmiş əlaqə."], "tg": ["Робитаҳои иловашуда", "Робита илова кардан", "Робита илова шуд. Метавонед тасдиқ ё ҳазф кунед.", "Робитаро ҳазф кардан", "Робита илова шуд (тасдиқнашуда).", "Хати канда — робитаи тасдиқнашуда."]};
+    const provisionalKinText=()=>provisionalKinWords[document.documentElement.lang]||provisionalKinWords.uz;
     function renderKinshipPanel(){
         const main=document.getElementById("content");
         if(!main)return;
@@ -4094,7 +4122,8 @@
         const lang=document.documentElement.lang||"uz";
         if(previous?.dataset.lang===lang&&previous._kinGroup===group)return;
         previous?.remove();
-        const t=(kinPanelText[lang]||kinPanelText.uz).split("|");
+        const t=(kinPanelText[lang]||kinPanelText.uz).split("|"),pt=provisionalKinText();
+        t[2]=pt[0];t[6]=pt[1];t[7]=pt[2];t[11]=pt[3];t[12]=pt[4];t[17]=pt[4];
         const box=node("details","","panel");box.id="oila-kinship-panel";box.dataset.lang=lang;box._kinGroup=group;
         box.setAttribute("data-no-translate","");
         const title=node("summary",t[0]),tabs=node("div"),area=node("div"),status=node("p");
@@ -4172,11 +4201,13 @@
                         if(r.type==="family_friend"||r.type.startsWith("custom:"))el.append(node("p",t[35]));
                     }else if(r.incoming){
                         el.append(node("p","📩 "+t[7]),node("p",t[8]+": "+kinLabel(r.type,t)));
+                        const inverse=kinReverse(r.type,r.gender);
+                        if(inverse.length===1&&inverse[0]!=="custom")el.append(node("p",t[9]+" "+kinLabel(inverse[0],t)));
                         relationInput(el,kinReverse(r.type,r.gender),t[9],t[10],(reverse,notice)=>write("accept",{requestId:r.id,reverse},notice));
                         el.append(btn(t[11],()=>{if(window.confirm(t[36]))write("reject",{requestId:r.id});},false));
                     }else{
                         el.append(node("p",kinLabel(r.type,t)),node("p","⏳ "+t[12]));
-                        el.append(btn(t[13],()=>{if(window.confirm(t[36]))write("cancel",{requestId:r.id});},false));
+                        el.append(btn(pt[3],()=>{if(window.confirm(t[36]))write("cancel",{requestId:r.id});},false));
                     }
                     area.append(el);
                 }
@@ -4314,6 +4345,12 @@
     }
 
     function start() {
+        const userName=document.getElementById("user-name");
+        if(userName)Object.assign(userName.style,{minWidth:"0",maxWidth:"45%",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",textAlign:"right",fontSize:"13px",lineHeight:"1.3",unicodeBidi:"isolate"});
+        const logo=document.querySelector(".header .logo");
+        if(logo)logo.style.flexShrink="0";
+        const menu=document.getElementById("menu-toggle");
+        if(menu)menu.style.flexShrink="0";
         // The indicator is informational only; all permissions must be checked on the server.
         const main = document.getElementById("content");
         if (main) {
